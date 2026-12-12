@@ -15,22 +15,25 @@ interface TvCoupleMonopolyProps {
   send: (msg: ClientMessage) => void;
 }
 
-/** Map 20 perimeter indices onto a 6x6 CSS grid (1-indexed row/col) */
 function getGridPosition(index: number): { gridColumn: number; gridRow: number } {
-  if (index <= 5) {
-    // Bottom row: 0 (left) -> 5 (right)
-    return { gridColumn: index + 1, gridRow: 6 };
-  }
-  if (index <= 10) {
-    // Right col: 6..10 going up
-    return { gridColumn: 6, gridRow: 6 - (index - 5) };
-  }
-  if (index <= 15) {
-    // Top row: 11..15 going right -> left
-    return { gridColumn: 6 - (index - 10), gridRow: 1 };
-  }
-  // Left col: 16..19 going top -> bottom
+  if (index <= 5) return { gridColumn: index + 1, gridRow: 6 };
+  if (index <= 10) return { gridColumn: 6, gridRow: 6 - (index - 5) };
+  if (index <= 15) return { gridColumn: 6 - (index - 10), gridRow: 1 };
   return { gridColumn: 1, gridRow: index - 14 };
+}
+
+function formatChapterLabel(round: number, maxRounds: number): { text: string; isFinalCountdown: boolean } {
+  if (maxRounds <= 0) {
+    return { text: `Kapitel ${round}`, isFinalCountdown: false };
+  }
+  const remaining = maxRounds - round + 1;
+  if (remaining <= 1) {
+    return { text: "🔥 Letztes Kapitel!", isFinalCountdown: true };
+  }
+  if (remaining <= 5) {
+    return { text: `⏳ Finale: noch ${remaining} Kapitel`, isFinalCountdown: true };
+  }
+  return { text: `Kapitel ${round} / ${maxRounds}`, isFinalCountdown: false };
 }
 
 export function TvCoupleMonopoly({
@@ -47,10 +50,11 @@ export function TvCoupleMonopoly({
   const p1 = players.find((p) => p.id === game.playerIds[1]);
   const activePlayerId = game.playerIds[game.currentTurnIndex];
   const activePlayer = players.find((p) => p.id === activePlayerId);
+  const activeAlias = game.aliases[activePlayerId] || activePlayer?.name || "Spieler";
   const activePos = game.positions[activePlayerId] ?? 0;
   const landedField = COUPLE_BOARD[activePos];
+  const chapterBadge = formatChapterLabel(game.round, game.maxRounds);
 
-  // Play soft sound cues on state log updates
   useEffect(() => {
     const head = game.log[0] ?? "";
     if (!head || head === lastLogHead.current) return;
@@ -62,7 +66,7 @@ export function TvCoupleMonopoly({
     else if (game.soundCue === "victory") sound.playVictory();
   }, [game.log, game.soundCue]);
 
-  const bondPct = Math.min(100, Math.round((game.bondPoints / 120) * 100));
+  const bondPct = Math.min(100, Math.round((game.bondPoints / 140) * 100));
 
   return (
     <div className="cm-tv-layout">
@@ -79,7 +83,10 @@ export function TvCoupleMonopoly({
             field.index === 5 ||
             field.index === 10 ||
             field.index === 15;
-          const isLanding = activePos === field.index && game.phase !== "rolling";
+          const isLanding =
+            activePos === field.index &&
+            game.phase !== "rolling" &&
+            game.phase !== "story_setup";
 
           const tokensHere = game.playerIds.filter(
             (id) => (game.positions[id] ?? 0) === field.index
@@ -112,12 +119,18 @@ export function TvCoupleMonopoly({
               <div className="cm-field-emoji">{field.emoji}</div>
               <div className="cm-field-name">{field.name}</div>
 
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-end",
+                }}
+              >
                 {field.price ? (
                   <span className="cm-field-price">{field.price} ♥</span>
                 ) : (
                   <span className="cm-field-price" style={{ color: "#f9a8d4" }}>
-                    {field.kind === "start" ? "+50 ♥" : "Event"}
+                    {field.kind === "start" ? "+60 ♥" : "Event"}
                   </span>
                 )}
 
@@ -142,9 +155,17 @@ export function TvCoupleMonopoly({
           );
         })}
 
-        {/* Central Romantic Stage */}
+        {/* Central Romantic Story Stage */}
         <div className="cm-center-stage">
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "center" }}>
+          <div
+            style={{
+              display: "flex",
+              gap: 10,
+              alignItems: "center",
+              flexWrap: "wrap",
+              justifyContent: "center",
+            }}
+          >
             <span
               className="pill"
               style={{
@@ -155,50 +176,190 @@ export function TvCoupleMonopoly({
             >
               {modeMeta.emoji} {modeMeta.name}
             </span>
-            <span className="pill">
-              Runde {game.round}
-              {game.maxRounds > 0 ? ` / ${game.maxRounds}` : ""}
+            <span
+              className="pill"
+              style={
+                chapterBadge.isFinalCountdown
+                  ? {
+                      background: "rgba(245, 158, 11, 0.25)",
+                      borderColor: "#f59e0b",
+                      color: "#fde68a",
+                    }
+                  : undefined
+              }
+            >
+              {chapterBadge.text}
             </span>
           </div>
 
-          {game.phase === "game_over" ? (
+          {/* STORY INTRO / ALIAS SETUP */}
+          {game.phase === "story_setup" ? (
             <div className="cm-active-card">
-              <div style={{ fontSize: "3.2rem" }}>🥂✨</div>
-              <h2 className="serif" style={{ margin: 0, fontSize: "2.2rem" }}>
-                Wundervoller Abend!
+              <div style={{ fontSize: "2.8rem" }}>{game.story.emoji}</div>
+              <h2 className="serif" style={{ margin: 0, fontSize: "2rem" }}>
+                {game.story.title}
               </h2>
-              <p className="cm-card-prompt">
-                <strong>
-                  {players.find((p) => p.id === game.winnerId)?.name ?? "Ihr beide"}
-                </strong>{" "}
-                hat die meisten Funken gesammelt – und gemeinsam habt ihr{" "}
-                <strong>{game.bondPoints} Nähe-Punkte</strong> erreicht!
+              <p className="cm-card-prompt" style={{ fontSize: "1.12rem" }}>
+                {game.story.premise}
               </p>
-              <div style={{ display: "flex", gap: 12, marginTop: 8 }}>
+              <div style={{ display: "flex", gap: 14, flexWrap: "wrap", justifyContent: "center" }}>
+                {[p0, p1].map((pl) => {
+                  if (!pl) return null;
+                  const ready = game.readyIds.includes(pl.id);
+                  return (
+                    <span
+                      key={pl.id}
+                      className="pill"
+                      style={{
+                        borderColor: ready ? "#10b981" : "#f472b6",
+                        background: ready
+                          ? "rgba(16, 185, 129, 0.22)"
+                          : "rgba(255,255,255,0.08)",
+                      }}
+                    >
+                      {pl.avatar} {pl.name} als „{game.aliases[pl.id] || pl.name}“{" "}
+                      {ready ? "✅" : "⏳"}
+                    </span>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: "0.92rem", color: "#f9a8d4" }}>
+                Wählt auf eurem Handy euren Decknamen &amp; tippt auf „Bereit“!
+              </div>
+            </div>
+          ) : game.phase === "game_over" ? (
+            <div className="cm-active-card">
+              <div style={{ fontSize: "3rem" }}>👑🥂🔥</div>
+              <h2 className="serif" style={{ margin: 0, fontSize: "2.1rem" }}>
+                Finale von „{game.story.title}“
+              </h2>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: 12,
+                  width: "100%",
+                  marginTop: 4,
+                }}
+              >
+                <div
+                  style={{
+                    padding: 14,
+                    borderRadius: 16,
+                    background: "rgba(250, 204, 21, 0.16)",
+                    border: "1px solid rgba(250, 204, 21, 0.45)",
+                  }}
+                >
+                  <div style={{ fontSize: "0.86rem", color: "#fde047", fontWeight: 700 }}>
+                    👑 GOLD-KRONE (VERMÖGEN)
+                  </div>
+                  <div style={{ fontSize: "1.35rem", fontWeight: 900, marginTop: 4 }}>
+                    {game.greedyCrownIds
+                      .map((id) => players.find((p) => p.id === id)?.name)
+                      .join(" & ")}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    padding: 14,
+                    borderRadius: 16,
+                    background: "rgba(236, 72, 153, 0.2)",
+                    border: "1px solid rgba(236, 72, 153, 0.55)",
+                  }}
+                >
+                  <div style={{ fontSize: "0.86rem", color: "#f9a8d4", fontWeight: 700 }}>
+                    🔥 KNISTER-KRONE (LEIDENSCHAFT)
+                  </div>
+                  <div style={{ fontSize: "1.35rem", fontWeight: 900, marginTop: 4 }}>
+                    {game.passionateCrownIds.length > 0
+                      ? game.passionateCrownIds
+                          .map((id) => players.find((p) => p.id === id)?.name)
+                          .join(" & ")
+                      : "Noch unentschieden"}
+                  </div>
+                </div>
+              </div>
+              <p style={{ margin: "4px 0 0", color: "#fbcfe8" }}>
+                Gemeinsame Nähe: <strong>{game.bondPoints} Punkte</strong> 💞
+              </p>
+              <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
                 <button
                   className="btn btn-rose"
-                  onClick={() => send({ type: "start_game", game: "couple-monopoly" })}
+                  onClick={() =>
+                    send({ type: "start_game", game: "couple-monopoly" })
+                  }
                 >
-                  Nochmal spielen
+                  Neue Story starten
                 </button>
-                <button className="btn" onClick={() => send({ type: "return_lobby" })}>
+                <button
+                  className="btn"
+                  onClick={() => send({ type: "return_lobby" })}
+                >
                   Zur Lobby
                 </button>
               </div>
             </div>
           ) : game.activeCard ? (
             <div className="cm-active-card">
-              <span className="pill" style={{ borderColor: "#f472b6", color: "#fbcfe8" }}>
+              <span
+                className="pill"
+                style={{ borderColor: "#f472b6", color: "#fbcfe8" }}
+              >
                 {game.activeCard.subtitle}
               </span>
-              <h2 className="serif" style={{ margin: 0, fontSize: "1.85rem" }}>
+              <h2 className="serif" style={{ margin: 0, fontSize: "1.8rem" }}>
                 {game.activeCard.title}
               </h2>
               <p className="cm-card-prompt">{game.activeCard.prompt}</p>
 
+              {/* 3-Tier Cover Preview on TV */}
               {game.phase === "rent_or_dare" && (
-                <div className="pill" style={{ background: "rgba(245,158,11,0.22)", borderColor: "#f59e0b" }}>
-                  📱 {activePlayer?.name} wählt am Handy: {game.activeCard.rentAmount} ♥ zahlen ODER Aufgabe annehmen!
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(3, 1fr)",
+                    gap: 10,
+                    width: "100%",
+                    marginTop: 6,
+                  }}
+                >
+                  <div className="pill" style={{ flexDirection: "column", padding: "10px 8px", borderRadius: 14 }}>
+                    <span>💎 Sicher</span>
+                    <span style={{ fontSize: "0.8rem", color: "#cbd5e1" }}>
+                      -{game.activeCard.baseCost} ♥
+                    </span>
+                  </div>
+                  <div
+                    className="pill"
+                    style={{
+                      flexDirection: "column",
+                      padding: "10px 8px",
+                      borderRadius: 14,
+                      borderColor: "#ec4899",
+                      background: "rgba(236,72,153,0.18)",
+                    }}
+                  >
+                    <span>🌹 Flirt</span>
+                    <span style={{ fontSize: "0.8rem", color: "#fbcfe8" }}>
+                      -{game.activeCard.teaseCost} ♥ · +{game.activeCard.teaseHeat} 🔥
+                    </span>
+                  </div>
+                  <div
+                    className="pill"
+                    style={{
+                      flexDirection: "column",
+                      padding: "10px 8px",
+                      borderRadius: 14,
+                      borderColor: "#f43f5e",
+                      background: "rgba(225,29,72,0.28)",
+                    }}
+                  >
+                    <span>🔥 Mutig</span>
+                    <span style={{ fontSize: "0.8rem", color: "#ffe4e6" }}>
+                      0 ♥ · +{game.activeCard.boldHeat} 🔥
+                    </span>
+                  </div>
                 </div>
               )}
 
@@ -206,7 +367,7 @@ export function TvCoupleMonopoly({
                 <div
                   className="pill"
                   style={{
-                    fontSize: "1.45rem",
+                    fontSize: "1.4rem",
                     padding: "10px 22px",
                     background: "rgba(236, 72, 153, 0.28)",
                     borderColor: "#ec4899",
@@ -222,16 +383,16 @@ export function TvCoupleMonopoly({
               )}
 
               {game.phase === "card_active" && (
-                <div style={{ fontSize: "0.95rem", color: "#f9a8d4" }}>
-                  Nach der Aufgabe am Handy auf „Erfüllt ♥“ tippen!
+                <div style={{ fontSize: "0.94rem", color: "#f9a8d4" }}>
+                  Nach dem Moment am Handy auf „Erfüllt ♥“ tippen!
                 </div>
               )}
             </div>
           ) : (
             <>
-              <h2 className="serif" style={{ margin: 0, fontSize: "2.15rem" }}>
-                Herz &amp; Funke
-              </h2>
+              <div style={{ fontSize: "0.95rem", color: "#f9a8d4", fontWeight: 700 }}>
+                {game.story.emoji} {game.story.title}
+              </div>
 
               {game.lastDice && (
                 <div className="cm-dice-pair">
@@ -243,68 +404,95 @@ export function TvCoupleMonopoly({
               <div style={{ fontSize: "1.3rem", fontWeight: 700, color: "#ffe4e6" }}>
                 {game.phase === "rolling" && (
                   <>
-                    {activePlayer?.avatar} {activePlayer?.name} ist dran – würfle am Handy! 🎲
+                    {activePlayer?.avatar} {activeAlias} ist dran – würfle am Handy! 🎲
                   </>
                 )}
                 {game.phase === "buy_or_pass" && (
                   <>
-                    {activePlayer?.avatar} {activePlayer?.name} landet auf{" "}
+                    {activePlayer?.avatar} {activeAlias} landet auf{" "}
                     {landedField.emoji} {landedField.name} – Beanspruchen oder weiter?
                   </>
                 )}
               </div>
+
+              {game.extraTurnPending && (
+                <span className="pill" style={{ borderColor: "#f59e0b", color: "#fde047" }}>
+                  ⚡ Extrazug aktiv!
+                </span>
+              )}
             </>
           )}
         </div>
       </div>
 
-      {/* Right Sidebar: Couple Profiles, Bond Meter, Vouchers & Log */}
+      {/* Right Sidebar: Couple Profiles + Dual Crowns + Bond Meter + Log */}
       <aside className="cm-sidebar">
         {[p0, p1].map((pl, idx) => {
           if (!pl) return null;
-          const isTurn = game.currentTurnIndex === idx && game.phase !== "game_over";
+          const isTurn =
+            game.currentTurnIndex === idx &&
+            game.phase !== "game_over" &&
+            game.phase !== "story_setup";
           const ownedCount = Object.values(game.ownership).filter(
             (o) => o.ownerId === pl.id
           ).length;
-          const voucherCount = game.vouchers.filter(
-            (v) => v.ownerId === pl.id && !v.redeemed
+          const wcCount = game.wildcards.filter(
+            (w) => w.ownerId === pl.id && !w.used
           ).length;
+          const hasGreedy = game.greedyCrownIds.includes(pl.id);
+          const hasPassion = game.passionateCrownIds.includes(pl.id);
+          const alias = game.aliases[pl.id];
 
           return (
             <div
               key={pl.id}
               className={`glass-card cm-player-panel ${isTurn ? "current-turn" : ""}`}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <span style={{ fontSize: "1.9rem" }}>{pl.avatar}</span>
                   <div>
-                    <div style={{ fontWeight: 800, fontSize: "1.2rem" }}>{pl.name}</div>
-                    <div style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
-                      {isTurn ? "✨ Am Zug" : "Wartet"}
+                    <div style={{ fontWeight: 800, fontSize: "1.18rem" }}>
+                      {pl.name} {hasGreedy ? "👑" : ""} {hasPassion ? "🔥" : ""}
+                    </div>
+                    <div style={{ fontSize: "0.82rem", color: "#f9a8d4" }}>
+                      {alias && alias !== pl.name ? `„${alias}“` : ""}{" "}
+                      {isTurn ? "· Am Zug ✨" : ""}
                     </div>
                   </div>
                 </div>
-                <div style={{ fontSize: "1.55rem", fontWeight: 900, color: "#fda4af" }}>
-                  {game.sparks[pl.id] ?? 0} ♥
+                <div style={{ textAlign: "right" }}>
+                  <div style={{ fontSize: "1.35rem", fontWeight: 900, color: "#fda4af" }}>
+                    {game.sparks[pl.id] ?? 0} ♥
+                  </div>
+                  <div style={{ fontSize: "0.95rem", fontWeight: 800, color: "#fb923c" }}>
+                    {game.heat[pl.id] ?? 0} 🔥
+                  </div>
                 </div>
               </div>
-              <div style={{ display: "flex", gap: 10, fontSize: "0.86rem", color: "#cbd5e1" }}>
+              <div style={{ display: "flex", gap: 10, fontSize: "0.84rem", color: "#cbd5e1" }}>
                 <span>🏠 {ownedCount} Orte</span>
-                <span>🌠 {voucherCount} Gutscheine</span>
+                <span>🃏 {wcCount} Wildcards</span>
               </div>
             </div>
           );
         })}
 
         {/* Shared Bond Meter */}
-        <div className="glass-card" style={{ padding: "16px 18px" }}>
+        <div className="glass-card" style={{ padding: "14px 18px" }}>
           <div
             style={{
               display: "flex",
               justifyContent: "space-between",
               marginBottom: 8,
               fontWeight: 700,
+              fontSize: "0.95rem",
             }}
           >
             <span>💞 Gemeinsame Nähe</span>
@@ -313,12 +501,15 @@ export function TvCoupleMonopoly({
           <div className="cm-bond-bar-track">
             <div className="cm-bond-bar-fill" style={{ width: `${bondPct}%` }} />
           </div>
+          <div style={{ marginTop: 8, fontSize: "0.78rem", color: "var(--text-muted)" }}>
+            👑 Gold-Krone = Vermögen · 🔥 Knister-Krone = Leidenschaft
+          </div>
         </div>
 
         {/* Activity Feed */}
         <div className="glass-card cm-log-box">
           <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "#f9a8d4" }}>
-            Abend-Verlauf
+            Kapitel-Verlauf
           </div>
           {game.log.map((entry, idx) => (
             <div key={idx} className="cm-log-item">

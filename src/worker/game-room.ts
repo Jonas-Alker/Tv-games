@@ -41,14 +41,16 @@ import {
 import {
   createCoupleMonopolyState,
   finishCoupleGame,
-  handleCoupleAcceptDare,
   handleCoupleBuyField,
+  handleCoupleChooseCover,
   handleCoupleCompleteCard,
   handleCouplePassBuy,
-  handleCouplePayRent,
+  handleCouplePlayWildcard,
   handleCoupleRedeemVoucher,
   handleCoupleRoll,
+  handleCoupleSetAlias,
   handleCoupleStartTimer,
+  handleCoupleStoryReady,
   handleCoupleUpgradeField,
   toCoupleMonopolyPublic,
   type CoupleMonopolyInternal,
@@ -589,6 +591,40 @@ export class GameRoom extends DurableObject<Env> {
       }
 
       /* ===== PAAR-MONOPOLY ACTIONS ===== */
+      case "cm_set_alias": {
+        if (!room.coupleMonopoly || !attachment.playerId) return;
+        if (handleCoupleSetAlias(room.coupleMonopoly, attachment.playerId, msg.alias)) {
+          this.saveRoom();
+          this.broadcastState();
+        }
+        return;
+      }
+
+      case "cm_story_ready": {
+        if (!room.coupleMonopoly || !attachment.playerId) return;
+        if (handleCoupleStoryReady(room.coupleMonopoly, attachment.playerId, room.players)) {
+          this.saveRoom();
+          this.broadcastState();
+        }
+        return;
+      }
+
+      case "cm_play_wildcard": {
+        if (!room.coupleMonopoly || !attachment.playerId) return;
+        if (
+          handleCouplePlayWildcard(
+            room.coupleMonopoly,
+            attachment.playerId,
+            msg.wildcardId,
+            room.players
+          )
+        ) {
+          this.saveRoom();
+          this.broadcastState();
+        }
+        return;
+      }
+
       case "cm_roll": {
         if (!room.coupleMonopoly || !attachment.playerId) return;
         if (handleCoupleRoll(room.coupleMonopoly, attachment.playerId, room.players)) {
@@ -625,9 +661,32 @@ export class GameRoom extends DurableObject<Env> {
         return;
       }
 
+      case "cm_choose_cover": {
+        if (!room.coupleMonopoly || !attachment.playerId) return;
+        if (
+          handleCoupleChooseCover(
+            room.coupleMonopoly,
+            attachment.playerId,
+            msg.tier,
+            room.players
+          )
+        ) {
+          this.saveRoom();
+          this.broadcastState();
+        }
+        return;
+      }
+
       case "cm_choose_rent_pay": {
         if (!room.coupleMonopoly || !attachment.playerId) return;
-        if (handleCouplePayRent(room.coupleMonopoly, attachment.playerId, room.players)) {
+        if (
+          handleCoupleChooseCover(
+            room.coupleMonopoly,
+            attachment.playerId,
+            "base",
+            room.players
+          )
+        ) {
           this.saveRoom();
           this.broadcastState();
         }
@@ -636,7 +695,14 @@ export class GameRoom extends DurableObject<Env> {
 
       case "cm_choose_rent_dare": {
         if (!room.coupleMonopoly || !attachment.playerId) return;
-        if (handleCoupleAcceptDare(room.coupleMonopoly, attachment.playerId, room.players)) {
+        if (
+          handleCoupleChooseCover(
+            room.coupleMonopoly,
+            attachment.playerId,
+            "bold",
+            room.players
+          )
+        ) {
           this.saveRoom();
           this.broadcastState();
         }

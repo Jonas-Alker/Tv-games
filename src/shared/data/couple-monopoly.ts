@@ -1,4 +1,9 @@
-import type { CoupleBoardField, CoupleMode } from "../protocol";
+import type {
+  CoupleBoardField,
+  CoupleMode,
+  CoupleStory,
+  WildcardKind,
+} from "../protocol";
 
 export interface CoupleModeMeta {
   id: CoupleMode;
@@ -13,36 +18,98 @@ export const COUPLE_MODES: Record<CoupleMode, CoupleModeMeta> = {
   playful: {
     id: "playful",
     name: "Spielerisch & Locker",
-    badge: "Modus 1",
+    badge: "Modus 1 · Romantic Light",
     emoji: "✨",
     tagline: "Lachen, Neckereien, süße Gesten & leichte Date-Night-Aufgaben",
     accent: "#f59e0b",
   },
   romantic: {
     id: "romantic",
-    name: "Romantisch & Tiefgründig",
-    badge: "Modus 2",
+    name: "Romantisch & Flirty",
+    badge: "Modus 2 · Flirty",
     emoji: "🌹",
-    tagline: "Echte Nähe, tiefe Gespräche, Komplimente & verliebte Momente",
+    tagline: "Komplimente, Flüstern, tiefe Blicke & verliebte Momente",
     accent: "#ec4899",
   },
   sensual: {
     id: "sensual",
-    name: "Sinnlich & Prickelnd",
-    badge: "Modus 3",
+    name: "Sinnlich & After Hours",
+    badge: "Modus 3 · After Hours",
     emoji: "🕯️",
-    tagline: "Wärme, zärtliche Berührungen, Flüstern & stilvolles Knistern",
+    tagline: "Wärme, zärtliche Berührungen, Nähe & stilvolles Knistern",
     accent: "#e11d48",
   },
 };
 
+export const COUPLE_STORIES: CoupleStory[] = [
+  {
+    id: "hotelbar",
+    title: "Mitternacht in der Hotelbar",
+    emoji: "🍸",
+    premise:
+      "Draußen prasselt der Regen, im 14. Stock brennen nur noch die Kerzen an der Bar. Zwei Fremde mit auffälligen Blicken treffen sich – und der Abend gehört ganz euch.",
+    aliasPool: ["Velvet", "Noir", "Champagne", "Scarlett", "Casanova", "Saphir"],
+  },
+  {
+    id: "berghuette",
+    title: "Eingeschneit in der Berghütte",
+    emoji: "🏔️",
+    premise:
+      "Der Kamin knistert, kein Handyempfang weit und breit, und draußen fällt leise der Schnee. Zeit für Geschichten, Wärme und ein paar Geheimnisse.",
+    aliasPool: ["Kaminfunke", "Nordlicht", "Eisprinz", "Wildrose", "Sternenkind", "Glühwein"],
+  },
+  {
+    id: "paris",
+    title: "Verpasster Nachtflug nach Paris",
+    emoji: "✈️",
+    premise:
+      "Euer Anschlussflug ist gestrichen – stattdessen gibt es ein unerwartetes Upgrade in die Rooftop-Suite mit Blick über die Lichter der Stadt.",
+    aliasPool: ["Amour", "Lumière", "Étoile", "Rendezvous", "Mon Chéri", "Minuit"],
+  },
+  {
+    id: "rooftop",
+    title: "Private Rooftop-Lounge",
+    emoji: "🌃",
+    premise:
+      "Über den Dächern der Stadt läuft leise Vinyl-Musik. Jeder Zug schreibt das nächste Kapitel eures ganz privaten Date-Abends.",
+    aliasPool: ["Midnight", "Goldfunke", "Samt", "Aurora", "Herzschlag", "Nachtschwärmer"],
+  },
+];
+
+export const WILDCARD_TEMPLATES: Array<{
+  kind: WildcardKind;
+  title: string;
+  emoji: string;
+  description: string;
+}> = [
+  {
+    kind: "extra_turn",
+    title: "Extrazug",
+    emoji: "⚡",
+    description: "Nach diesem Zug darfst du direkt noch einmal würfeln!",
+  },
+  {
+    kind: "swap_positions",
+    title: "Plätze tauschen",
+    emoji: "🔀",
+    description: "Ihr tauscht sofort eure Positionen auf dem Spielbrett!",
+  },
+  {
+    kind: "steal_sparks",
+    title: "Funken-Flirt",
+    emoji: "💸",
+    description: "Du stibitzt dir charmant 35 ♥ Funken von deinem Partner.",
+  },
+  {
+    kind: "double_heat",
+    title: "Knister-Boost",
+    emoji: "🔥",
+    description: "Deine nächsten Knister-Punkte zählen in diesem Zug doppelt!",
+  },
+];
+
 /**
  * 20-field square perimeter board (6x6 outer ring: indices 0..19)
- * 0 = Bottom-Left (Start), going clockwise:
- * Bottom row (L->R): 0, 1, 2, 3, 4, 5
- * Right col (B->T):  6, 7, 8, 9, 10
- * Top row (R->L):   11, 12, 13, 14, 15
- * Left col (T->B):  16, 17, 18, 19
  */
 export const COUPLE_BOARD: CoupleBoardField[] = [
   { index: 0, kind: "start", name: "Unser Abend", emoji: "🥂" },
@@ -54,7 +121,7 @@ export const COUPLE_BOARD: CoupleBoardField[] = [
     group: "Gemütlich",
     groupColor: "#f59e0b",
     price: 50,
-    rent: 25,
+    rent: 30,
     upgradeCost: 40,
   },
   { index: 2, kind: "heart_question", name: "Herzensfrage", emoji: "💌" },
@@ -66,7 +133,7 @@ export const COUPLE_BOARD: CoupleBoardField[] = [
     group: "Gemütlich",
     groupColor: "#f59e0b",
     price: 60,
-    rent: 30,
+    rent: 35,
     upgradeCost: 45,
   },
   {
@@ -77,7 +144,7 @@ export const COUPLE_BOARD: CoupleBoardField[] = [
     group: "Draußen",
     groupColor: "#38bdf8",
     price: 70,
-    rent: 35,
+    rent: 40,
     upgradeCost: 50,
   },
   { index: 5, kind: "cuddle_break", name: "Kuschelpause", emoji: "🫂" },
@@ -89,7 +156,7 @@ export const COUPLE_BOARD: CoupleBoardField[] = [
     group: "Draußen",
     groupColor: "#38bdf8",
     price: 75,
-    rent: 35,
+    rent: 40,
     upgradeCost: 55,
   },
   { index: 7, kind: "spark_card", name: "Funken-Karte", emoji: "✨" },
@@ -101,7 +168,7 @@ export const COUPLE_BOARD: CoupleBoardField[] = [
     group: "Wellness",
     groupColor: "#14b8a6",
     price: 85,
-    rent: 40,
+    rent: 45,
     upgradeCost: 60,
   },
   {
@@ -112,7 +179,7 @@ export const COUPLE_BOARD: CoupleBoardField[] = [
     group: "Wellness",
     groupColor: "#14b8a6",
     price: 95,
-    rent: 45,
+    rent: 50,
     upgradeCost: 65,
   },
   { index: 10, kind: "wish_well", name: "Wunschbrunnen", emoji: "🌠" },
@@ -124,7 +191,7 @@ export const COUPLE_BOARD: CoupleBoardField[] = [
     group: "Musik",
     groupColor: "#a855f7",
     price: 100,
-    rent: 50,
+    rent: 55,
     upgradeCost: 70,
   },
   { index: 12, kind: "heart_question", name: "Herzensfrage", emoji: "💌" },
@@ -136,11 +203,11 @@ export const COUPLE_BOARD: CoupleBoardField[] = [
     group: "Musik",
     groupColor: "#a855f7",
     price: 110,
-    rent: 55,
+    rent: 60,
     upgradeCost: 75,
   },
   { index: 14, kind: "spark_card", name: "Funken-Karte", emoji: "✨" },
-  { index: 15, kind: "surprise", name: "Überraschung", emoji: "🎁" },
+  { index: 15, kind: "surprise", name: "Wildcard-Spot", emoji: "🃏" },
   {
     index: 16,
     kind: "date",
@@ -149,7 +216,7 @@ export const COUPLE_BOARD: CoupleBoardField[] = [
     group: "Genuss",
     groupColor: "#f97316",
     price: 120,
-    rent: 60,
+    rent: 65,
     upgradeCost: 80,
   },
   {
@@ -160,7 +227,7 @@ export const COUPLE_BOARD: CoupleBoardField[] = [
     group: "Genuss",
     groupColor: "#f97316",
     price: 130,
-    rent: 65,
+    rent: 70,
     upgradeCost: 85,
   },
   { index: 18, kind: "spark_card", name: "Funken-Karte", emoji: "✨" },
@@ -172,7 +239,7 @@ export const COUPLE_BOARD: CoupleBoardField[] = [
     group: "Traum-Date",
     groupColor: "#e11d48",
     price: 160,
-    rent: 80,
+    rent: 85,
     upgradeCost: 100,
   },
 ];
@@ -183,7 +250,62 @@ export interface PromptTemplate {
   timerSec?: number;
 }
 
-/** Field challenges when choosing "Aufgabe statt Funken zahlen" on partner's field */
+/** Tease (mid-tier, flirty/light) prompts per mode */
+export const TEASE_PROMPTS: Record<CoupleMode, PromptTemplate[]> = {
+  playful: [
+    {
+      title: "Augenzwinkern",
+      prompt: "Schenke deinem Partner ein charmantes Kompliment in deiner Decknamen-Rolle – und einen kurzen Kuss auf die Wange.",
+      timerSec: 20,
+    },
+    {
+      title: "Hände fangen",
+      prompt: "Nimm beide Hände deines Partners und verrate, was du an ihm/ihr heute besonders süß findest.",
+      timerSec: 20,
+    },
+    {
+      title: "Mini-Flirt",
+      prompt: "Mach deinem Partner den besten (oder witzigsten) Anmachspruch des Abends!",
+      timerSec: 20,
+    },
+  ],
+  romantic: [
+    {
+      title: "Leises Flüstern",
+      prompt: "Beug dich kurz zu deinem Partner vor und flüstere ihm/ihr ein ehrliches Kompliment ins Ohr.",
+      timerSec: 20,
+    },
+    {
+      title: "Sanfter Handkuss",
+      prompt: "Halte die Hand deines Partners, schau ihm/ihr tief in die Augen und gib einen langsamen Handkuss.",
+      timerSec: 20,
+    },
+    {
+      title: "Blickfang",
+      prompt: "Halte 15 Sekunden lang warmen Blickkontakt und lächle – ohne ein Wort zu sagen.",
+      timerSec: 15,
+    },
+  ],
+  sensual: [
+    {
+      title: "Zarte Berührung",
+      prompt: "Fahre mit deinen Fingerspitzen ganz langsam über Wange und Kinn deines Partners, gefolgt von einem sanften Kuss.",
+      timerSec: 25,
+    },
+    {
+      title: "Nah am Ohr",
+      prompt: "Komm ganz nah ans Ohr deines Partners und flüstere ihm/ihr zu, was dich gerade an ihm/ihr reizt.",
+      timerSec: 20,
+    },
+    {
+      title: "Kleines Versprechen",
+      prompt: "Zieh deinen Partner kurz an dich heran, gib einen Kuss an die Schläfe oder den Hals und lächle geheimnisvoll.",
+      timerSec: 25,
+    },
+  ],
+};
+
+/** Bold (top-tier, passionate/memorable) field challenges per mode */
 export const FIELD_CHALLENGES: Record<CoupleMode, Record<number, PromptTemplate>> = {
   playful: {
     1: {
@@ -348,36 +470,37 @@ export const FIELD_CHALLENGES: Record<CoupleMode, Record<number, PromptTemplate>
   },
 };
 
-/** Funken-Karten (Chance / Action cards) per mode */
-export const SPARK_CARDS: Record<CoupleMode, Array<PromptTemplate & { rewardSparks: number }>> = {
+export const SPARK_CARDS: Record<
+  CoupleMode,
+  Array<PromptTemplate & { rewardSparks: number; heatGain: number }>
+> = {
   playful: [
     {
       title: "Spontane Umarmung",
       prompt: "Umarmt euch 20 Sekunden lang richtig fest – ohne zwischendurch loszulassen!",
       timerSec: 20,
       rewardSparks: 25,
+      heatGain: 10,
     },
     {
       title: "Blitz-Quiz",
       prompt: "Rate in 10 Sekunden das aktuelle Lieblingsessen und den Lieblingsurlaubsort deines Partners!",
       timerSec: 15,
       rewardSparks: 30,
+      heatGain: 10,
     },
     {
       title: "Kleine Wette",
-      prompt: "Schere-Stein-Papier (Best of 3)! Wer gewinnt, bekommt einen Kuss auf die Wange – und ihr kassiert beide Funken.",
+      prompt: "Schere-Stein-Papier (Best of 3)! Wer gewinnt, bekommt einen Kuss auf die Wange – und ihr kassiert Funken.",
       rewardSparks: 25,
+      heatGain: 12,
     },
     {
       title: "Lach-Challenge",
       prompt: "Versuche 20 Sekunden lang deinen Partner zum Lachen zu bringen – ohne ihn zu kitzeln!",
       timerSec: 20,
       rewardSparks: 30,
-    },
-    {
-      title: "Lieblingsfoto",
-      prompt: "Zeige deinem Partner am Handy ein Foto von euch beiden, das du besonders liebst, und erzähle warum.",
-      rewardSparks: 25,
+      heatGain: 10,
     },
   ],
   romantic: [
@@ -386,27 +509,26 @@ export const SPARK_CARDS: Record<CoupleMode, Array<PromptTemplate & { rewardSpar
       prompt: "Umarmt euch 30 Sekunden lang still und achtet bewusst auf den Atem des anderen.",
       timerSec: 30,
       rewardSparks: 30,
+      heatGain: 15,
     },
     {
       title: "Handkuss & Kompliment",
       prompt: "Küsse sanft die Hand deines Partners und sage ihm/ihr eine Sache, für die du heute dankbar bist.",
       rewardSparks: 30,
-    },
-    {
-      title: "Unsere schönste Erinnerung",
-      prompt: "Schließt beide kurz die Augen und erzählt euch nacheinander den Moment, in dem ihr gemerkt habt: Das ist etwas Besonderes.",
-      rewardSparks: 35,
+      heatGain: 15,
     },
     {
       title: "Stirn an Stirn",
       prompt: "Legt 25 Sekunden lang eure Stirn aneinander und atmet ruhig im gleichen Rhythmus.",
       timerSec: 25,
       rewardSparks: 30,
+      heatGain: 18,
     },
     {
       title: "Date-Versprechen",
       prompt: "Plane laut ein kleines Date für die nächsten zwei Wochen, das du komplett organisierst.",
       rewardSparks: 35,
+      heatGain: 15,
     },
   ],
   sensual: [
@@ -415,56 +537,54 @@ export const SPARK_CARDS: Record<CoupleMode, Array<PromptTemplate & { rewardSpar
       prompt: "Setz dich neben deinen Partner, streiche sanft das Haar zur Seite und gib ihm/ihr einen langsamen Kuss an den Hals.",
       timerSec: 25,
       rewardSparks: 35,
-    },
-    {
-      title: "Verbundene Hände",
-      prompt: "Verschränkt eure Finger, lehnt euch ganz nah aneinander und flüstert euch gegenseitig zu, was euch gerade durch den Kopf geht.",
-      timerSec: 30,
-      rewardSparks: 35,
+      heatGain: 22,
     },
     {
       title: "Atem-Pause",
       prompt: "Kommt euch so nah, dass sich eure Lippen fast berühren – haltet diese Spannung 15 Sekunden lang aus, bevor ihr euch küsst.",
       timerSec: 25,
       rewardSparks: 40,
+      heatGain: 28,
     },
     {
       title: "Berührung erraten",
       prompt: "Dein Partner schließt die Augen. Zeichne mit deinem Finger langsam ein Wort oder Herz auf seinen/ihren Rücken oder Unterarm.",
       timerSec: 35,
       rewardSparks: 35,
+      heatGain: 20,
     },
     {
       title: "Lieblingsstelle",
       prompt: "Verrate deinem Partner eine Stelle, an der du besonders gern gestreichelt oder geküsst wirst – und lass ihn/sie es direkt 30 Sekunden testen.",
       timerSec: 35,
       rewardSparks: 40,
+      heatGain: 25,
     },
   ],
 };
 
-/** Herzensfragen (Community Chest / Deep & Flirty Questions) per mode */
-export const HEART_QUESTIONS: Record<CoupleMode, Array<PromptTemplate & { rewardSparks: number }>> = {
+export const HEART_QUESTIONS: Record<
+  CoupleMode,
+  Array<PromptTemplate & { rewardSparks: number; heatGain: number }>
+> = {
   playful: [
     {
       title: "Erster Eindruck",
       prompt: "Was war ganz ehrlich dein allererster Gedanke, als du deinen Partner zum ersten Mal gesehen hast?",
       rewardSparks: 25,
+      heatGain: 10,
     },
     {
       title: "Superkraft",
       prompt: "Wenn ihr morgen zusammen eine kleine Auszeit ohne Handy hättet – was würden wir als Erstes machen?",
       rewardSparks: 25,
+      heatGain: 10,
     },
     {
       title: "Geheime Stärke",
       prompt: "Was kann dein Partner richtig gut, worüber du ihn/sie manchmal heimlich bewunderst?",
       rewardSparks: 25,
-    },
-    {
-      title: "Lustigste Panne",
-      prompt: "Über welche gemeinsame kleine Panne könnt ihr heute noch am meisten lachen?",
-      rewardSparks: 25,
+      heatGain: 12,
     },
   ],
   romantic: [
@@ -472,21 +592,19 @@ export const HEART_QUESTIONS: Record<CoupleMode, Array<PromptTemplate & { reward
       title: "Zuhause-Gefühl",
       prompt: "In welchem kleinen Alltagsmoment fühlst du dich bei deinem Partner am meisten angekommen?",
       rewardSparks: 30,
+      heatGain: 15,
     },
     {
       title: "Unvergesslich",
       prompt: "Welcher gemeinsame Abend oder Ausflug hat sich für immer in dein Herz gebrannt?",
       rewardSparks: 30,
+      heatGain: 15,
     },
     {
       title: "Was ich an dir liebe",
       prompt: "Welche kleine Geste deines Partners bedeutet dir mehr, als er/sie vielleicht ahnt?",
       rewardSparks: 30,
-    },
-    {
-      title: "In 5 Jahren",
-      prompt: "Welchen Traum möchtest du in den nächsten Jahren unbedingt gemeinsam mit deinem Partner erleben?",
-      rewardSparks: 30,
+      heatGain: 18,
     },
   ],
   sensual: [
@@ -494,27 +612,27 @@ export const HEART_QUESTIONS: Record<CoupleMode, Array<PromptTemplate & { reward
       title: "Magnetisch",
       prompt: "Was ist ein kleines Detail an deinem Partner (Blick, Stimme, Duft, Bewegung), das dich sofort anzieht?",
       rewardSparks: 35,
+      heatGain: 20,
     },
     {
       title: "Perfekte Atmosphäre",
       prompt: "Wie sieht für dich die ideale, sinnliche Atmosphäre für einen ungestörten Abend zu zweit aus?",
       rewardSparks: 35,
-    },
-    {
-      title: "Knistern",
-      prompt: "An welchen besonders prickelnden Moment zwischen euch beiden denkst du immer noch gern zurück?",
-      rewardSparks: 35,
+      heatGain: 20,
     },
     {
       title: "Heimlicher Wunsch",
       prompt: "Was würdest du heute Abend oder am nächsten Wochenende gern mal ganz langsam und ohne Zeitdruck mit deinem Partner genießen?",
       rewardSparks: 35,
+      heatGain: 25,
     },
   ],
 };
 
-/** Wish Vouchers awarded at Wunschbrunnen (index 10) */
-export const WISH_VOUCHERS: Record<CoupleMode, Array<{ title: string; description: string }>> = {
+export const WISH_VOUCHERS: Record<
+  CoupleMode,
+  Array<{ title: string; description: string }>
+> = {
   playful: [
     { title: "Filmwahl-Joker 🎬", description: "Du darfst den nächsten Filmabend komplett bestimmen – ohne Veto!" },
     { title: "Frühstücks-Service 🥐", description: "Ein gemütliches Wunsch-Frühstück am Wochenende geht auf deinen Partner." },
@@ -532,50 +650,6 @@ export const WISH_VOUCHERS: Record<CoupleMode, Array<{ title: string; descriptio
   ],
 };
 
-export const SURPRISE_EVENTS: Record<CoupleMode, Array<PromptTemplate & { rewardSparks: number }>> = {
-  playful: [
-    {
-      title: "Doppelter Glücksmoment 🎲",
-      prompt: "High-Five + schneller Kuss! Ihr bekommt beide gute Laune und du kassierst +40 Funken.",
-      rewardSparks: 40,
-    },
-    {
-      title: "Komplimente-Pingpong ⚡",
-      prompt: "Sagt euch abwechselnd 30 Sekunden lang kurze Komplimente – ohne Pause!",
-      timerSec: 30,
-      rewardSparks: 35,
-    },
-  ],
-  romantic: [
-    {
-      title: "Goldener Augenblick ✨",
-      prompt: "Haltet euch 20 Sekunden an den Händen und sagt gleichzeitig, was ihr an diesem Abend besonders mögt.",
-      timerSec: 20,
-      rewardSparks: 45,
-    },
-    {
-      title: "Lieblingslied-Moment 🎶",
-      prompt: "Tanzt eine halbe Minute ganz eng zusammen – der TV zählt mit!",
-      timerSec: 30,
-      rewardSparks: 40,
-    },
-  ],
-  sensual: [
-    {
-      title: "Prickelnder Bonus 🔥",
-      prompt: "Ein langsamer, intensiver 15-Sekunden-Kuss – danach flüstert jeder dem anderen ein Wort ins Ohr, das diesen Abend beschreibt.",
-      timerSec: 30,
-      rewardSparks: 50,
-    },
-    {
-      title: "Verwöhn-Minute 🕯️",
-      prompt: "Dein Partner darf 45 Sekunden lang entscheiden, wo er/sie von dir sanft gestreichelt oder geküsst wird.",
-      timerSec: 45,
-      rewardSparks: 45,
-    },
-  ],
-};
-
 export function getFieldChallenge(mode: CoupleMode, fieldIndex: number): PromptTemplate {
   return (
     FIELD_CHALLENGES[mode][fieldIndex] ?? {
@@ -584,4 +658,9 @@ export function getFieldChallenge(mode: CoupleMode, fieldIndex: number): PromptT
       timerSec: 20,
     }
   );
+}
+
+export function getTeasePrompt(mode: CoupleMode, seed: number): PromptTemplate {
+  const list = TEASE_PROMPTS[mode];
+  return list[seed % list.length];
 }

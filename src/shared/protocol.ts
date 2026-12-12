@@ -40,7 +40,7 @@ export interface MontagsmalerPublicState {
   totalRounds: number;
   turnIndex: number;
   drawerId: string;
-  wordHint: string; // e.g. "_ _ _   _ _ _ _" or revealed word on round_end
+  wordHint: string;
   wordLength: number;
   revealedWord?: string;
   phaseEndsAt: number;
@@ -53,8 +53,8 @@ export interface MontagsmalerPublicState {
 }
 
 export interface MontagsmalerPrivateState {
-  wordChoices?: string[]; // only sent to drawer during "choosing"
-  secretWord?: string; // sent to drawer and players who already guessed correctly
+  wordChoices?: string[];
+  secretWord?: string;
 }
 
 /* =========================
@@ -89,13 +89,13 @@ export interface WerwolfPublicState {
   phaseEndsAt: number;
   aliveIds: string[];
   deadIds: string[];
-  revealedRoles: Record<string, WerwolfRoleId>; // roles revealed upon death or game_over
-  readyIds: string[]; // players who confirmed role_reveal
+  revealedRoles: Record<string, WerwolfRoleId>;
+  readyIds: string[];
   narratorTitle: string;
   narratorText: string;
   lastNightSummary: string;
   lastDiedIds: string[];
-  votes: Record<string, string>; // voterId -> targetId (or "skip")
+  votes: Record<string, string>;
   voteCounts: Record<string, number>;
   hunterPendingId: string | null;
   winner: "dorf" | "werwolf" | "liebespaar" | null;
@@ -108,7 +108,7 @@ export interface WerwolfPublicState {
 export interface WerwolfPrivateState {
   role: WerwolfRoleId;
   alive: boolean;
-  teammateIds: string[]; // other werewolves
+  teammateIds: string[];
   loverId: string | null;
   canAct: boolean;
   actionType:
@@ -127,15 +127,41 @@ export interface WerwolfPrivateState {
     attackedPlayerId: string | null;
     attackedPlayerName: string | null;
   };
-  wolfSelections?: Record<string, string>; // wolfId -> targetId
+  wolfSelections?: Record<string, string>;
   myVote?: string;
 }
 
 /* =========================
- * 3. PAAR-MONOPOLY TYPES
+ * 3. PAAR-MONOPOLY TYPES (SMOOCH-INSPIRED)
  * ========================= */
 
 export type CoupleMode = "playful" | "romantic" | "sensual";
+
+export type CoverTier = "base" | "tease" | "bold";
+
+export type WildcardKind =
+  | "extra_turn"
+  | "swap_positions"
+  | "steal_sparks"
+  | "double_heat";
+
+export interface CoupleStory {
+  id: string;
+  title: string;
+  emoji: string;
+  premise: string;
+  aliasPool: string[];
+}
+
+export interface CoupleWildcard {
+  id: string;
+  kind: WildcardKind;
+  ownerId: string;
+  title: string;
+  emoji: string;
+  description: string;
+  used: boolean;
+}
 
 export type BoardFieldKind =
   | "start"
@@ -160,18 +186,34 @@ export interface CoupleBoardField {
 
 export interface ActiveCoupleCard {
   id: string;
-  kind: "field_challenge" | "spark_card" | "heart_question" | "cuddle_break" | "wish_well" | "surprise";
+  kind:
+    | "field_challenge"
+    | "spark_card"
+    | "heart_question"
+    | "cuddle_break"
+    | "wish_well"
+    | "surprise";
   title: string;
   subtitle: string;
   prompt: string;
+  tier?: CoverTier;
   timerSec?: number;
   timerEndsAt?: number | null;
   rewardSparks?: number;
-  actorId: string; // player who performs / answers
-  partnerId: string; // partner who confirms
-  canPayInstead?: boolean;
-  rentAmount?: number;
+  heatGain?: number;
+  actorId: string;
+  partnerId: string;
   fieldIndex?: number;
+  // 3-tier cover options when landing on partner's field
+  baseCost?: number;
+  teaseCost?: number;
+  teaseHeat?: number;
+  teasePrompt?: string;
+  teaseTimerSec?: number;
+  boldCost?: number;
+  boldHeat?: number;
+  boldPrompt?: string;
+  boldTimerSec?: number;
 }
 
 export interface WishVoucher {
@@ -185,27 +227,35 @@ export interface WishVoucher {
 export interface CoupleMonopolyPublicState {
   mode: CoupleMode;
   phase:
+    | "story_setup"
     | "rolling"
-    | "moving"
     | "buy_or_pass"
     | "rent_or_dare"
     | "card_active"
-    | "turn_end"
     | "game_over";
+  story: CoupleStory;
+  aliases: Record<string, string>;
+  readyIds: string[];
   playerIds: [string, string];
   currentTurnIndex: 0 | 1;
-  round: number;
-  maxRounds: number; // 0 = endless
+  round: number; // Chapter number
+  maxRounds: number; // Max chapters (0 = endless)
   positions: Record<string, number>;
   sparks: Record<string, number>; // Währung: Funken (♥)
-  bondPoints: number; // Gemeinsamer Verbindungs-Fortschritt (0..100+)
+  heat: Record<string, number>; // Persönlicher Knister-Score (🔥)
+  bondPoints: number; // Gemeinsame Nähe
   ownership: Record<number, { ownerId: string; level: 1 | 2 }>;
   lastDice: [number, number] | null;
   lastMoveSteps: number;
+  extraTurnPending: boolean;
+  doubleHeatPending: Record<string, boolean>;
   activeCard: ActiveCoupleCard | null;
   vouchers: WishVoucher[];
+  wildcards: CoupleWildcard[];
   log: string[];
   winnerId: string | null;
+  greedyCrownIds: string[];
+  passionateCrownIds: string[];
   soundCue?: "dice" | "buy" | "card" | "heart" | "victory";
 }
 
@@ -246,7 +296,14 @@ export type ClientMessage =
   | { type: "tv_hello" }
   | { type: "player_join"; name: string; avatar: string; playerId?: string }
   | { type: "kick_player"; targetId: string }
-  | { type: "update_lobby_settings"; coupleMode?: CoupleMode; coupleMaxRounds?: number; montagsmalerRounds?: number; montagsmalerDuration?: number; werwolfDiscussionSec?: number }
+  | {
+      type: "update_lobby_settings";
+      coupleMode?: CoupleMode;
+      coupleMaxRounds?: number;
+      montagsmalerRounds?: number;
+      montagsmalerDuration?: number;
+      werwolfDiscussionSec?: number;
+    }
   | { type: "start_game"; game: Exclude<GameId, "lobby"> }
   | { type: "return_lobby" }
   // Montagsmaler
@@ -267,10 +324,14 @@ export type ClientMessage =
   | { type: "ww_hunter_shoot"; targetId: string }
   | { type: "ww_next_phase" }
   // Paar-Monopoly
+  | { type: "cm_set_alias"; alias: string }
+  | { type: "cm_story_ready" }
+  | { type: "cm_play_wildcard"; wildcardId: string }
   | { type: "cm_roll" }
   | { type: "cm_buy_field" }
   | { type: "cm_upgrade_field" }
   | { type: "cm_pass_buy" }
+  | { type: "cm_choose_cover"; tier: CoverTier }
   | { type: "cm_choose_rent_pay" }
   | { type: "cm_choose_rent_dare" }
   | { type: "cm_start_timer" }
