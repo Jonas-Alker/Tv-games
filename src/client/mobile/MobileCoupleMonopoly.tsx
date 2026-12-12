@@ -23,7 +23,7 @@ export function MobileCoupleMonopoly({
   clockOffset,
   send,
 }: MobileCoupleMonopolyProps) {
-  const [drawerTab, setDrawerTab] = useState<"none" | "wildcards" | "vouchers">("none");
+  const [drawerTab, setDrawerTab] = useState<"none" | "wildcards" | "vouchers" | "rules">("none");
 
   const isParticipant = game.playerIds.includes(me.id);
   const activePlayerId = game.playerIds[game.currentTurnIndex];
@@ -31,6 +31,7 @@ export function MobileCoupleMonopoly({
   const activePlayer = players.find((p) => p.id === activePlayerId);
   const mySparks = game.sparks[me.id] ?? 0;
   const myHeat = game.heat[me.id] ?? 0;
+  const myFreePasses = game.freePasses?.[me.id] ?? 0;
   const myPos = game.positions[me.id] ?? 0;
   const myField = COUPLE_BOARD[myPos];
   const myFieldOwn = game.ownership[myPos];
@@ -98,6 +99,10 @@ export function MobileCoupleMonopoly({
         >
           {isReady ? "✅ Bereit – warte auf Partner…" : "🥂 Bereit für Kapitel 1!"}
         </button>
+
+        <div style={{ padding: 12, borderRadius: 12, background: "rgba(255,255,255,0.05)", fontSize: "0.84rem", color: "#cbd5e1", lineHeight: 1.45 }}>
+          <strong>📖 Kurzregeln:</strong> Würfle &amp; beanspruche Date-Spots mit <strong>♥ Funken</strong>. Auf Partner-Spots wählst du <em>Sicher / Flirt / Mutig</em> für <strong>🔥 Knistern</strong>. Du hast <strong>2 🎟️ Komfort-Joker</strong> zum Überspringen &amp; <strong>🃏 Wildcards</strong> vor dem Würfeln!
+        </div>
       </div>
     );
   }
@@ -174,7 +179,7 @@ export function MobileCoupleMonopoly({
           <div style={{ display: "flex", gap: 6 }}>
             <button
               className={`btn ${drawerTab === "wildcards" ? "btn-amber" : ""}`}
-              style={{ padding: "8px 11px", fontSize: "0.84rem" }}
+              style={{ padding: "8px 10px", fontSize: "0.82rem" }}
               onClick={() =>
                 setDrawerTab((t) => (t === "wildcards" ? "none" : "wildcards"))
               }
@@ -183,16 +188,40 @@ export function MobileCoupleMonopoly({
             </button>
             <button
               className={`btn ${drawerTab === "vouchers" ? "btn-rose" : ""}`}
-              style={{ padding: "8px 11px", fontSize: "0.84rem" }}
+              style={{ padding: "8px 10px", fontSize: "0.82rem" }}
               onClick={() =>
                 setDrawerTab((t) => (t === "vouchers" ? "none" : "vouchers"))
               }
             >
               🌠 {openVouchers.length}
             </button>
+            <button
+              className={`btn ${drawerTab === "rules" ? "btn-primary" : ""}`}
+              style={{ padding: "8px 10px", fontSize: "0.82rem" }}
+              onClick={() =>
+                setDrawerTab((t) => (t === "rules" ? "none" : "rules"))
+              }
+              title="Spielregeln anzeigen"
+            >
+              📖
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Rules Drawer (anytime help!) */}
+      {drawerTab === "rules" && (
+        <div className="glass-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8, fontSize: "0.88rem", color: "#e2e8f0", lineHeight: 1.45 }}>
+          <div style={{ fontWeight: 800, color: "#93c5fd" }}>📖 So spielt man Herz &amp; Funke</div>
+          <div><strong>♥ Funken:</strong> Eure Währung zum Beanspruchen &amp; Verzaubern (Stufe 2) von Date-Spots.</div>
+          <div><strong>🔥 Knistern:</strong> Sammle Leidenschafts-Punkte durch Flirt- &amp; Mutig-Aufgaben.</div>
+          <div><strong>💎 Sicher / 🌹 Flirt / 🔥 Mutig:</strong> Auf Partner-Spots wählst du zwischen nur zahlen, halb zahlen + leichter Geste oder 0 ♥ + voller Aufgabe.</div>
+          <div><strong>🎟️ Komfort-Joker ({myFreePasses} übrig):</strong> Überspringt eine Aufgabe komplett ohne Strafe – kein Druck!</div>
+          <div><strong>💸 Kneifen:</strong> Nach dem Lesen kneifen kostet Funken (bei „Mutig“ die doppelte Miete).</div>
+          <div><strong>🃏 Wildcards:</strong> Vor dem Würfeln spielbar (Extrazug, Plätze tauschen, Funken-Flirt, 2× Knistern).</div>
+          <div><strong>👑 Zwei Kronen im Finale:</strong> Gold-Krone (Vermögen) &amp; Knister-Krone (Leidenschaft) – beide zählen als Sieg!</div>
+        </div>
+      )}
 
       {/* Wildcards Drawer */}
       {drawerTab === "wildcards" && (
@@ -498,6 +527,48 @@ export function MobileCoupleMonopoly({
           >
             ✅ Aufgabe erfüllt &amp; Weiter ♥
           </button>
+
+          {/* Comfort Free Pass & Back Out options for the active player (SMOOCH rule!) */}
+          {game.activeCard.actorId === me.id &&
+            game.activeCard.kind !== "wish_well" &&
+            game.activeCard.kind !== "surprise" && (
+              <div style={{ display: "flex", gap: 8, marginTop: 2 }}>
+                <button
+                  className="btn"
+                  style={{ flex: 1, padding: "11px 8px", fontSize: "0.84rem" }}
+                  disabled={myFreePasses <= 0}
+                  onClick={() => {
+                    vibrate(20);
+                    send({ type: "cm_use_free_pass" });
+                  }}
+                >
+                  🎟️ Joker ({myFreePasses})
+                </button>
+
+                <button
+                  className="btn"
+                  style={{
+                    flex: 1,
+                    padding: "11px 8px",
+                    fontSize: "0.84rem",
+                    borderColor: "rgba(239,68,68,0.45)",
+                  }}
+                  disabled={
+                    game.activeCard.tier === "bold" &&
+                    mySparks < (game.activeCard.backOutCost ?? 50)
+                  }
+                  onClick={() => {
+                    vibrate(25);
+                    send({ type: "cm_back_out" });
+                  }}
+                >
+                  {game.activeCard.tier === "bold" &&
+                  mySparks < (game.activeCard.backOutCost ?? 50)
+                    ? "🔒 Zu wenig ♥"
+                    : `💸 Kneifen (-${game.activeCard.backOutCost ?? 25} ♥)`}
+                </button>
+              </div>
+            )}
         </div>
       )}
 

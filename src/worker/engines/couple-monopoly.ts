@@ -33,6 +33,7 @@ export interface CoupleMonopolyInternal {
   positions: Record<string, number>;
   sparks: Record<string, number>;
   heat: Record<string, number>;
+  freePasses: Record<string, number>;
   bondPoints: number;
   ownership: Record<number, { ownerId: string; level: 1 | 2 }>;
   lastDice: [number, number] | null;
@@ -45,6 +46,7 @@ export interface CoupleMonopolyInternal {
   usedSparkIdx: number[];
   usedHeartIdx: number[];
   usedVoucherIdx: number[];
+  usedFieldKeys: string[];
   log: string[];
   winnerId: string | null;
   greedyCrownIds: string[];
@@ -102,6 +104,7 @@ export function createCoupleMonopolyState(
     positions: { [p0]: 0, [p1]: 0 },
     sparks: { [p0]: STARTING_SPARKS, [p1]: STARTING_SPARKS },
     heat: { [p0]: 0, [p1]: 0 },
+    freePasses: { [p0]: 2, [p1]: 2 },
     bondPoints: 0,
     ownership: {},
     lastDice: null,
@@ -114,6 +117,7 @@ export function createCoupleMonopolyState(
     usedSparkIdx: [],
     usedHeartIdx: [],
     usedVoucherIdx: [],
+    usedFieldKeys: [],
     log: [
       `${story.emoji} „${story.title}“ – ${COUPLE_MODES[mode].name}`,
     ],
@@ -389,7 +393,7 @@ export function handleCoupleRoll(
         const boldHeat = own.level === 2 ? 40 : 30;
 
         const tease = getTeasePrompt(state.mode, state.round + newPos);
-        const bold = getFieldChallenge(state.mode, field.index);
+        const bold = getFieldChallenge(state.mode, field.index, state.usedFieldKeys);
 
         state.activeCard = {
           id: crypto.randomUUID(),
@@ -409,6 +413,7 @@ export function handleCoupleRoll(
           boldHeat,
           boldPrompt: bold.prompt,
           boldTimerSec: bold.timerSec,
+          backOutCost: baseCost,
         };
         state.phase = "rent_or_dare";
         state.soundCue = "card";
@@ -430,6 +435,7 @@ export function handleCoupleRoll(
         heatGain: card.heatGain,
         actorId: playerId,
         partnerId,
+        backOutCost: 25,
       };
       state.phase = "card_active";
       state.soundCue = "card";
@@ -448,6 +454,7 @@ export function handleCoupleRoll(
         heatGain: card.heatGain,
         actorId: playerId,
         partnerId,
+        backOutCost: 25,
       };
       state.phase = "card_active";
       state.soundCue = "card";
@@ -470,6 +477,7 @@ export function handleCoupleRoll(
         heatGain: 15,
         actorId: playerId,
         partnerId,
+        backOutCost: 20,
       };
       state.phase = "card_active";
       state.soundCue = "heart";
@@ -658,6 +666,7 @@ export function handleCoupleChooseCover(
     card.timerSec = card.teaseTimerSec;
     card.timerEndsAt = null;
     card.heatGain = card.teaseHeat ?? 15;
+    card.backOutCost = Math.max(15, (card.baseCost ?? 35) - paid);
     state.phase = "card_active";
     state.soundCue = "heart";
     pushLog(state, `🌹 ${actorName} wählt „Flirt“ (-${paid} ♥ + Aufgabe)!`);
@@ -671,9 +680,58 @@ export function handleCoupleChooseCover(
   card.timerSec = card.boldTimerSec;
   card.timerEndsAt = null;
   card.heatGain = card.boldHeat ?? 30;
+  // Backing out of a "Mutig" card costs double cover charge (SMOOCH rule!)
+  card.backOutCost = (card.baseCost ?? 35) * 2;
   state.phase = "card_active";
   state.soundCue = "heart";
   pushLog(state, `🔥 ${actorName} wählt „Mutig“ – volles Knistern!`);
+  return true;
+}
+
+export function handleCoupleUseFreePass(
+  state: CoupleMonopolyInternal,
+  playerId: string,
+  players: Player[]
+): boolean {
+  if (state.phase !== "card_active" || !state.activeCard) return false;
+  if (state.activeCard.actorId !== playerId) return false;
+  if ((state.freePasses[playerId] ?? 0) <= 0) return false;
+
+  state.freePasses[playerId] -= 1;
+  state.soundCue = "card";
+  pushLog(
+    state,
+    `🎟️ ${shortNameOf(players, playerId)} nutzt einen Komfort-Joker und überspringt die Karte entspannt.`
+  );
+  endTurn(state, players);
+  return true;
+}
+
+export function handleCoupleBackOut(
+  state: CoupleMonopolyInternal,
+  playerId: string,
+  players: Player[]
+): boolean {
+  if (state.phase !== "card_active" || !state.activeCard) return false;
+  if (state.activeCard.actorId !== playerId) return false;
+
+  const cost = state.activeCard.backOutCost ?? 25;
+  const available = state.sparks[playerId] ?? 0;
+  // If broke on a "bold" card with 0 sparks, you can't back out (SMOOCH rule!)
+  if (state.activeCard.tier === "bold" && available < cost) {
+    return false;
+  }
+
+  const paid = Math.min(available, cost);
+  const partnerId = partnerPlayerId(state);
+  state.sparks[playerId] = available - paid;
+  state.sparks[partnerId] = (state.sparks[partnerId] ?? 0) + paid;
+  state.soundCue = "buy";
+  pushLog(
+    state,
+    `💸 ${shortNameOf(players, playerId)} kneift und zahlt ${paid} ♥ an ${shortNameOf(players, partnerId)}.`
+  );
+  endTurn(state, players);
   return true;
 }
 
@@ -782,6 +840,7 @@ export function toCoupleMonopolyPublic(
     positions: state.positions,
     sparks: state.sparks,
     heat: state.heat,
+    freePasses: state.freePasses,
     bondPoints: state.bondPoints,
     ownership: state.ownership,
     lastDice: state.lastDice,

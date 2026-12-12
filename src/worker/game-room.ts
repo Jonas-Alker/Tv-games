@@ -43,6 +43,7 @@ import {
   createCoupleMonopolyState,
   finishCoupleGame,
   handleCoupleBuyField,
+  handleCoupleBackOut,
   handleCoupleChooseCover,
   handleCoupleCompleteCard,
   handleCouplePassBuy,
@@ -53,6 +54,7 @@ import {
   handleCoupleStartTimer,
   handleCoupleStoryReady,
   handleCoupleUpgradeField,
+  handleCoupleUseFreePass,
   toCoupleMonopolyPublic,
   type CoupleMonopolyInternal,
 } from "./engines/couple-monopoly";
@@ -778,6 +780,24 @@ export class GameRoom extends DurableObject<Env> {
       case "cm_complete_card": {
         if (!room.coupleMonopoly || !attachment.playerId) return;
         if (handleCoupleCompleteCard(room.coupleMonopoly, attachment.playerId, room.players)) {
+          this.saveRoom();
+          this.broadcastState();
+        }
+        return;
+      }
+
+      case "cm_use_free_pass": {
+        if (!room.coupleMonopoly || !attachment.playerId) return;
+        if (handleCoupleUseFreePass(room.coupleMonopoly, attachment.playerId, room.players)) {
+          this.saveRoom();
+          this.broadcastState();
+        }
+        return;
+      }
+
+      case "cm_back_out": {
+        if (!room.coupleMonopoly || !attachment.playerId) return;
+        if (handleCoupleBackOut(room.coupleMonopoly, attachment.playerId, room.players)) {
           this.saveRoom();
           this.broadcastState();
         }

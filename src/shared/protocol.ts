@@ -221,6 +221,7 @@ export interface ActiveCoupleCard {
   boldHeat?: number;
   boldPrompt?: string;
   boldTimerSec?: number;
+  backOutCost?: number;
 }
 
 export interface WishVoucher {
@@ -250,6 +251,7 @@ export interface CoupleMonopolyPublicState {
   positions: Record<string, number>;
   sparks: Record<string, number>; // Währung: Funken (♥)
   heat: Record<string, number>; // Persönlicher Knister-Score (🔥)
+  freePasses: Record<string, number>; // Komfort-Joker zum kostenlosen Überspringen
   bondPoints: number; // Gemeinsame Nähe
   ownership: Record<number, { ownerId: string; level: 1 | 2 }>;
   lastDice: [number, number] | null;
@@ -395,6 +397,8 @@ export type ClientMessage =
   | { type: "cm_choose_rent_dare" }
   | { type: "cm_start_timer" }
   | { type: "cm_complete_card" }
+  | { type: "cm_use_free_pass" }
+  | { type: "cm_back_out" }
   | { type: "cm_redeem_voucher"; voucherId: string }
   | { type: "cm_finish_game" }
   // Classic Monopoly

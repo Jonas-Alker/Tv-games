@@ -192,16 +192,38 @@ export function TvCoupleMonopoly({
             </span>
           </div>
 
-          {/* STORY INTRO / ALIAS SETUP */}
+          {/* STORY INTRO / ALIAS SETUP + QUICK RULES */}
           {game.phase === "story_setup" ? (
-            <div className="cm-active-card">
-              <div style={{ fontSize: "2.8rem" }}>{game.story.emoji}</div>
-              <h2 className="serif" style={{ margin: 0, fontSize: "2rem" }}>
+            <div className="cm-active-card" style={{ gap: 12 }}>
+              <div style={{ fontSize: "2.4rem" }}>{game.story.emoji}</div>
+              <h2 className="serif" style={{ margin: 0, fontSize: "1.85rem" }}>
                 {game.story.title}
               </h2>
-              <p className="cm-card-prompt" style={{ fontSize: "1.12rem" }}>
+              <p className="cm-card-prompt" style={{ fontSize: "1.02rem" }}>
                 {game.story.premise}
               </p>
+
+              <div
+                style={{
+                  width: "100%",
+                  textAlign: "left",
+                  padding: "12px 16px",
+                  borderRadius: 14,
+                  background: "rgba(255,255,255,0.05)",
+                  border: "1px solid rgba(244,114,182,0.3)",
+                  fontSize: "0.88rem",
+                  color: "#f1f5f9",
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: "6px 14px",
+                }}
+              >
+                <div>🎲 <strong>Spots kaufen:</strong> Mit ♥ Funken sichern (Partner erhält 🃏 Wildcard).</div>
+                <div>🔥 <strong>Partner-Spot:</strong> Wähle 💎 Sicher, 🌹 Flirt oder 🔥 Mutig (0 ♥!).</div>
+                <div>🎟️ <strong>Kein Druck:</strong> 2 Komfort-Joker zum Überspringen oder gegen ♥ kneifen.</div>
+                <div>👑 <strong>Zwei Kronen:</strong> Gold-Krone (♥ Vermögen) &amp; Knister-Krone (🔥).</div>
+              </div>
+
               <div style={{ display: "flex", gap: 14, flexWrap: "wrap", justifyContent: "center" }}>
                 {[p0, p1].map((pl) => {
                   if (!pl) return null;
@@ -223,7 +245,7 @@ export function TvCoupleMonopoly({
                   );
                 })}
               </div>
-              <div style={{ fontSize: "0.92rem", color: "#f9a8d4" }}>
+              <div style={{ fontSize: "0.9rem", color: "#f9a8d4" }}>
                 Wählt auf eurem Handy euren Decknamen &amp; tippt auf „Bereit“!
               </div>
             </div>
@@ -476,9 +498,10 @@ export function TvCoupleMonopoly({
                   </div>
                 </div>
               </div>
-              <div style={{ display: "flex", gap: 10, fontSize: "0.84rem", color: "#cbd5e1" }}>
+              <div style={{ display: "flex", gap: 10, fontSize: "0.84rem", color: "#cbd5e1", flexWrap: "wrap" }}>
                 <span>🏠 {ownedCount} Orte</span>
                 <span>🃏 {wcCount} Wildcards</span>
+                <span>🎟️ {game.freePasses?.[pl.id] ?? 0} Joker</span>
               </div>
             </div>
           );

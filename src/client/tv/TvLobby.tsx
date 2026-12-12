@@ -22,6 +22,7 @@ interface GameCatalogItem {
   maxPlayers: number;
   playersBadge: string;
   description: string;
+  rules: string[];
   accent: string;
   btnClass: string;
 }
@@ -36,6 +37,11 @@ const GAME_CATALOG: GameCatalogItem[] = [
     playersBadge: "2–10 Spieler",
     description:
       "Live am Handy zeichnen – jeder Strich erscheint sofort auf dem TV, während alle anderen um die Wette raten!",
+    rules: [
+      "Reihum wählt ein Spieler am Handy 1 von 3 Begriffen und malt ihn per Finger.",
+      "Alle anderen sehen das Bild live am TV und tippen ihre Lösung am Handy ein.",
+      "Je schneller du errätst, desto mehr Punkte – auch der Zeichner kassiert mit!",
+    ],
     accent: "#38bdf8",
     btnClass: "btn-primary",
   },
@@ -48,6 +54,11 @@ const GAME_CATALOG: GameCatalogItem[] = [
     playersBadge: "3–12 Spieler",
     description:
       "Automatischer TV-Moderator für Nacht & Tag! Geheime Rollen (Werwolf, Seherin, Hexe, Amor, Jäger) auf dem Handy.",
+    rules: [
+      "Jeder schaut geheim auf sein Handy (Tippen zum Aufdecken/Verbergen).",
+      "Nachts ruft der TV nacheinander Amor, Werwölfe, Seherin & Hexe auf.",
+      "Tagsüber wird diskutiert und per Handy abgestimmt, wer aus dem Dorf fliegt!",
+    ],
     accent: "#f59e0b",
     btnClass: "btn-amber",
   },
@@ -60,6 +71,11 @@ const GAME_CATALOG: GameCatalogItem[] = [
     playersBadge: "2–6 Spieler",
     description:
       "Das klassische Wohnzimmer-Monopoly! Straßen kaufen, Häuser & Hotels bauen, Miete kassieren & alle anderen ausstechen.",
+    rules: [
+      "Start mit 1.500 € – am Handy würfeln, freie Straßen kaufen & bei Pasch nochmal ziehen.",
+      "Besitzt du alle Straßen einer Farbe, kannst du am Handy Häuser & Hotels bauen.",
+      "Frei-Parken sammelt Steuern als Jackpot – wer am Ende das größte Vermögen hat, gewinnt!",
+    ],
     accent: "#10b981",
     btnClass: "btn-emerald",
   },
@@ -72,6 +88,11 @@ const GAME_CATALOG: GameCatalogItem[] = [
     playersBadge: "2 Spieler (Paare)",
     description:
       "Sinnliches Paar-Brettspiel mit Story, Decknamen, 3 Stufen (Sicher / Flirt / Mutig), Wildcards & zwei Kronen.",
+    rules: [
+      "Wählt euren Modus (1–3) und Decknamen – sichert Date-Spots mit Funken (♥) & nutzt Wildcards (🃏).",
+      "Auf Partner-Feldern wählst du: 💎 Sicher zahlen, 🌹 Flirt oder 🔥 Mutig (0 ♥ + volle Aufgabe für Knistern 🔥).",
+      "Jeder hat 2 Komfort-Joker (🎟️) zum Überspringen. Am Ende gibt’s die 👑 Gold- & 🔥 Knister-Krone!",
+    ],
     accent: "#ec4899",
     btnClass: "btn-rose",
   },
@@ -283,9 +304,21 @@ export function TvLobby({ state, joinUrl, send }: TvLobbyProps) {
             </span>
           </div>
 
-          <p style={{ margin: 0, color: "#cbd5e1", fontSize: "1.08rem", lineHeight: 1.45 }}>
+          <p style={{ margin: 0, color: "#cbd5e1", fontSize: "1.05rem", lineHeight: 1.45 }}>
             {selectedGame.description}
           </p>
+
+          {/* Compact "So funktioniert's" Rules Guide right in Ready Room */}
+          <div className="tv-rules-box" style={{ borderColor: `${selectedGame.accent}55` }}>
+            <div style={{ fontSize: "0.84rem", fontWeight: 800, color: selectedGame.accent, marginBottom: 6 }}>
+              📖 SO FUNKTIONIERT’S
+            </div>
+            <ul style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 4, fontSize: "0.95rem", color: "#e2e8f0" }}>
+              {selectedGame.rules.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          </div>
 
           {/* Optional Couple Mode Selector right inside Ready Room */}
           {selectedGame.id === "couple-monopoly" && (
