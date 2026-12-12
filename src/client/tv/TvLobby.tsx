@@ -1,5 +1,11 @@
+import { useEffect, useRef, useState } from "react";
 import { COUPLE_MODES } from "../../shared/data/couple-monopoly";
-import type { ClientMessage, CoupleMode, RoomPublicState } from "../../shared/protocol";
+import type {
+  ClientMessage,
+  CoupleMode,
+  PlayableGameId,
+  RoomPublicState,
+} from "../../shared/protocol";
 import { QrCodeBox } from "../components/QrCodeBox";
 
 interface TvLobbyProps {
@@ -8,156 +14,438 @@ interface TvLobbyProps {
   send: (msg: ClientMessage) => void;
 }
 
+interface GameCatalogItem {
+  id: PlayableGameId;
+  title: string;
+  emoji: string;
+  minPlayers: number;
+  maxPlayers: number;
+  playersBadge: string;
+  description: string;
+  accent: string;
+  btnClass: string;
+}
+
+const GAME_CATALOG: GameCatalogItem[] = [
+  {
+    id: "montagsmaler",
+    title: "Montagsmaler",
+    emoji: "🎨",
+    minPlayers: 2,
+    maxPlayers: 10,
+    playersBadge: "2–10 Spieler",
+    description:
+      "Live am Handy zeichnen – jeder Strich erscheint sofort auf dem TV, während alle anderen um die Wette raten!",
+    accent: "#38bdf8",
+    btnClass: "btn-primary",
+  },
+  {
+    id: "werwolf",
+    title: "Werwolf",
+    emoji: "🐺",
+    minPlayers: 3,
+    maxPlayers: 12,
+    playersBadge: "3–12 Spieler",
+    description:
+      "Automatischer TV-Moderator für Nacht & Tag! Geheime Rollen (Werwolf, Seherin, Hexe, Amor, Jäger) auf dem Handy.",
+    accent: "#f59e0b",
+    btnClass: "btn-amber",
+  },
+  {
+    id: "monopoly",
+    title: "Monopoly",
+    emoji: "🎩",
+    minPlayers: 2,
+    maxPlayers: 6,
+    playersBadge: "2–6 Spieler",
+    description:
+      "Das klassische Wohnzimmer-Monopoly! Straßen kaufen, Häuser & Hotels bauen, Miete kassieren & alle anderen ausstechen.",
+    accent: "#10b981",
+    btnClass: "btn-emerald",
+  },
+  {
+    id: "couple-monopoly",
+    title: "Herz & Funke",
+    emoji: "🥂",
+    minPlayers: 2,
+    maxPlayers: 2,
+    playersBadge: "2 Spieler (Paare)",
+    description:
+      "Sinnliches Paar-Brettspiel mit Story, Decknamen, 3 Stufen (Sicher / Flirt / Mutig), Wildcards & zwei Kronen.",
+    accent: "#ec4899",
+    btnClass: "btn-rose",
+  },
+];
+
 export function TvLobby({ state, joinUrl, send }: TvLobbyProps) {
-  const connectedCount = state.players.filter((p) => p.connected).length;
+  const connectedPlayers = state.players.filter((p) => p.connected);
+  const connectedCount = connectedPlayers.length;
 
-  return (
-    <div className="tv-lobby-grid">
-      {/* Left: QR Code & Room Code */}
-      <aside className="glass-card tv-join-panel">
-        <div className="pill">📱 Mit Handy steuern</div>
-        <QrCodeBox value={joinUrl} size={220} />
-        <div style={{ color: "var(--text-muted)", fontSize: "0.95rem" }}>
-          QR-Code scannen oder öffnen & Code eingeben:
-        </div>
-        <div className="tv-join-code-big">{state.roomCode}</div>
-        <div className="tv-join-url">{joinUrl}</div>
-        <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-muted)" }}>
-          Das erste Handy (👑) steuert die Spielauswahl & alle Einstellungen direkt vom Sofa.
-        </p>
-      </aside>
+  // Stage 1 (Home Grid 2x2): D-Pad index 0..3
+  const [focusedGameIdx, setFocusedGameIdx] = useState(0);
+  const gameBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-      {/* Right: 3 Games + Connected Players */}
-      <main className="tv-lobby-main">
-        <div className="tv-games-row">
-          {/* Game 1: Montagsmaler */}
-          <div className="game-showcase-card">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span className="game-showcase-icon">🎨</span>
-              <span className="pill">2–10 Spieler</span>
-            </div>
-            <h2>Montagsmaler</h2>
-            <p>
-              Ein Spieler malt live auf dem Handy – alle sehen jeden Strich in Echtzeit auf dem TV
-              und raten blitzschnell um die Wette!
-            </p>
-            <div style={{ fontSize: "0.85rem", color: "#93c5fd" }}>
-              {state.montagsmalerRounds} Runden · {state.montagsmalerDuration}s pro Begriff
-            </div>
-            <button
-              className="btn btn-primary"
-              disabled={connectedCount < 2}
-              onClick={() => send({ type: "start_game", game: "montagsmaler" })}
-            >
-              {connectedCount < 2 ? "Ab 2 Spielern" : "Montagsmaler starten"}
-            </button>
+  // Stage 2 (Ready Room): D-Pad controls (settings + Start + Back)
+  const [readyFocusId, setReadyFocusId] = useState<string>("start");
+  const startBtnRef = useRef<HTMLButtonElement | null>(null);
+  const backBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const selectedGame = state.selectedLobbyGame
+    ? GAME_CATALOG.find((g) => g.id === state.selectedLobbyGame) ?? null
+    : null;
+
+  const canStart = selectedGame ? connectedCount >= selectedGame.minPlayers : false;
+
+  // Focus active button in Stage 1 so Fire TV D-Pad / Enter works without moving a cursor
+  useEffect(() => {
+    if (!selectedGame) {
+      gameBtnRefs.current[focusedGameIdx]?.focus();
+    }
+  }, [focusedGameIdx, selectedGame]);
+
+  // Auto-focus Start button once enough players joined in Stage 2
+  useEffect(() => {
+    if (!selectedGame) return;
+    if (canStart) {
+      setReadyFocusId("start");
+      startBtnRef.current?.focus();
+    } else {
+      setReadyFocusId("back");
+      backBtnRef.current?.focus();
+    }
+  }, [selectedGame?.id, canStart]);
+
+  // Global Fire TV D-Pad keyboard handler (Arrow keys + Enter + Backspace/Escape)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+
+      if (!selectedGame) {
+        // 2x2 Grid Navigation
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          setFocusedGameIdx((i) => (i % 2 === 0 ? i + 1 : i - 1));
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          setFocusedGameIdx((i) => (i % 2 === 1 ? i - 1 : i + 1));
+        } else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          setFocusedGameIdx((i) => (i + 2) % 4);
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          setFocusedGameIdx((i) => (i + 2) % 4);
+        } else if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          const chosen = GAME_CATALOG[focusedGameIdx];
+          if (chosen) {
+            send({ type: "select_lobby_game", game: chosen.id });
+          }
+        }
+        return;
+      }
+
+      // Stage 2: Ready Room D-Pad Navigation
+      if (e.key === "Backspace" || e.key === "Escape") {
+        e.preventDefault();
+        send({ type: "select_lobby_game", game: null });
+        return;
+      }
+
+      // Cycle Couple Mode with Left/Right when couple-monopoly is open
+      if (
+        selectedGame.id === "couple-monopoly" &&
+        (e.key === "ArrowLeft" || e.key === "ArrowRight")
+      ) {
+        e.preventDefault();
+        const modes: CoupleMode[] = ["playful", "romantic", "sensual"];
+        const cur = modes.indexOf(state.selectedCoupleMode);
+        const next =
+          e.key === "ArrowRight"
+            ? modes[(cur + 1) % modes.length]
+            : modes[(cur + modes.length - 1) % modes.length];
+        send({ type: "update_lobby_settings", coupleMode: next });
+        return;
+      }
+
+      if (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        if (canStart) {
+          setReadyFocusId((prev) => {
+            const next = prev === "start" ? "back" : "start";
+            if (next === "start") startBtnRef.current?.focus();
+            else backBtnRef.current?.focus();
+            return next;
+          });
+        } else {
+          setReadyFocusId("back");
+          backBtnRef.current?.focus();
+        }
+        return;
+      }
+
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        if (readyFocusId === "start" && canStart) {
+          send({ type: "start_game", game: selectedGame.id });
+        } else if (readyFocusId === "back") {
+          send({ type: "select_lobby_game", game: null });
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedGame, focusedGameIdx, readyFocusId, canStart, state.selectedCoupleMode, send]);
+
+  /* =========================================================
+   * STAGE 2: SELECTED GAME READY-LOBBY WITH HUGE QR CODE
+   * ========================================================= */
+  if (selectedGame) {
+    const missing = Math.max(0, selectedGame.minPlayers - connectedCount);
+    return (
+      <div className="tv-ready-stage">
+        {/* Left: Huge QR Code for joining */}
+        <aside className="glass-card tv-ready-qr-panel">
+          <div className="pill" style={{ borderColor: selectedGame.accent }}>
+            📱 Mit dem Handy scannen zum Beitreten
           </div>
+          <QrCodeBox value={joinUrl} size={275} />
+          <div className="tv-join-code-big">{state.roomCode}</div>
+          <div className="tv-join-url">{joinUrl}</div>
+        </aside>
 
-          {/* Game 2: Werwolf */}
-          <div className="game-showcase-card">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span className="game-showcase-icon">🐺</span>
-              <span className="pill">3–12 Spieler</span>
-            </div>
-            <h2>Werwolf</h2>
-            <p>
-              Der TV moderiert automatisch Nacht & Tag! Geheime Rollen (Werwolf, Seherin, Hexe,
-              Amor, Jäger) landen direkt auf euren Handys.
-            </p>
-            <div style={{ fontSize: "0.85rem", color: "#fca5a5" }}>
-              Diskussion: {Math.round(state.werwolfDiscussionSec / 60)} Min. · Auto-Moderator
-            </div>
-            <button
-              className="btn btn-amber"
-              disabled={connectedCount < 3}
-              onClick={() => send({ type: "start_game", game: "werwolf" })}
-            >
-              {connectedCount < 3 ? "Ab 3 Spielern" : "Werwolf starten"}
-            </button>
-          </div>
-
-          {/* Game 3: Paar-Monopoly */}
-          <div
-            className="game-showcase-card"
-            style={{
-              borderColor: "rgba(236, 72, 153, 0.38)",
-              background:
-                "linear-gradient(160deg, rgba(44, 18, 36, 0.92), rgba(20, 14, 30, 0.92))",
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span className="game-showcase-icon">🥂</span>
-              <span className="pill" style={{ borderColor: "rgba(236, 72, 153, 0.5)" }}>
-                Für 2 (Paare)
-              </span>
-            </div>
-            <h2 className="serif">Herz &amp; Funke</h2>
-            <p>
-              Das sinnliche Paar-Brettspiel im Monopoly-Stil: Beansprucht Date-Orte, zieht
-              Herzensfragen &amp; wählt zwischen Funken zahlen oder prickelnder Aufgabe.
-            </p>
-            <div className="mode-pills">
-              {(["playful", "romantic", "sensual"] as CoupleMode[]).map((m) => (
-                <button
-                  key={m}
-                  className={`mode-pill ${state.selectedCoupleMode === m ? "active" : ""}`}
-                  onClick={() => send({ type: "update_lobby_settings", coupleMode: m })}
+        {/* Right: Game Details, Players, Mode Settings & Start/Back Buttons */}
+        <main className="glass-card tv-ready-info-panel">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <span style={{ fontSize: "3.2rem", lineHeight: 1 }}>{selectedGame.emoji}</span>
+              <div>
+                <h2
+                  className={selectedGame.id === "couple-monopoly" ? "serif" : ""}
+                  style={{ margin: 0, fontSize: "2.2rem" }}
                 >
-                  {COUPLE_MODES[m].emoji} {COUPLE_MODES[m].name.split(" ")[0]}
-                </button>
-              ))}
+                  {selectedGame.title}
+                </h2>
+                <div style={{ color: "var(--text-muted)", fontSize: "1rem" }}>
+                  {selectedGame.playersBadge} · Warteraum
+                </div>
+              </div>
             </div>
-            <button
-              className="btn btn-rose"
-              disabled={connectedCount < 2}
-              onClick={() => send({ type: "start_game", game: "couple-monopoly" })}
-            >
-              {connectedCount < 2 ? "2 Handys verbinden" : "Herz & Funke starten"}
-            </button>
-          </div>
-        </div>
 
-        {/* Connected Players Dock */}
-        <section className="glass-card players-dock">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <h3 style={{ margin: 0, fontSize: "1.2rem" }}>
-              Verbundene Spieler ({connectedCount})
-            </h3>
-            <span style={{ color: "var(--text-muted)", fontSize: "0.92rem" }}>
-              Warte auf Handys… einfach QR-Code links scannen!
+            <span
+              className="pill"
+              style={{
+                fontSize: "1.05rem",
+                borderColor: canStart ? "#10b981" : "#f59e0b",
+                background: canStart
+                  ? "rgba(16, 185, 129, 0.22)"
+                  : "rgba(245, 158, 11, 0.18)",
+                color: canStart ? "#a7f3d0" : "#fde68a",
+              }}
+            >
+              {canStart
+                ? `✅ Bereit (${connectedCount} Spieler)`
+                : `⏳ Noch ${missing} ${missing === 1 ? "Spieler" : "Spieler"} nötig (${connectedCount}/${selectedGame.minPlayers})`}
             </span>
           </div>
 
-          {state.players.length === 0 ? (
-            <div
-              style={{
-                flex: 1,
-                display: "grid",
-                placeItems: "center",
-                color: "var(--text-muted)",
-                fontSize: "1.1rem",
-                padding: "20px",
-              }}
-            >
-              Noch niemand im Raum – scanne den QR-Code mit dem Smartphone, um loszulegen!
+          <p style={{ margin: 0, color: "#cbd5e1", fontSize: "1.08rem", lineHeight: 1.45 }}>
+            {selectedGame.description}
+          </p>
+
+          {/* Optional Couple Mode Selector right inside Ready Room */}
+          {selectedGame.id === "couple-monopoly" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ fontSize: "0.9rem", color: "#f9a8d4", fontWeight: 700 }}>
+                MODUS WÄHLEN (◀ / ▶ auf der Fernbedienung oder am Handy)
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+                {(["playful", "romantic", "sensual"] as CoupleMode[]).map((m) => {
+                  const meta = COUPLE_MODES[m];
+                  const active = state.selectedCoupleMode === m;
+                  return (
+                    <button
+                      key={m}
+                      className={`mode-select-card ${active ? "selected" : ""}`}
+                      onClick={() => send({ type: "update_lobby_settings", coupleMode: m })}
+                    >
+                      <div style={{ fontWeight: 800 }}>
+                        {meta.emoji} {meta.name}
+                      </div>
+                      <div style={{ fontSize: "0.78rem", color: "#cbd5e1" }}>
+                        {meta.tagline}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          ) : (
-            <div className="players-list">
+          )}
+
+          {/* Connected Players in Ready Lobby */}
+          <div className="tv-ready-players-box">
+            <div style={{ fontSize: "0.92rem", color: "var(--text-muted)", fontWeight: 700, marginBottom: 10 }}>
+              BEIGETRETENE SPIELER ({connectedCount})
+            </div>
+            {state.players.length === 0 ? (
+              <div style={{ color: "var(--text-muted)", padding: "12px 0", fontSize: "1.05rem" }}>
+                Scanne den großen QR-Code links mit dem Smartphone, um beizutreten…
+              </div>
+            ) : (
+              <div className="players-list">
+                {state.players.map((p) => (
+                  <div
+                    key={p.id}
+                    className={`player-chip ${p.connected ? "" : "offline"}`}
+                    style={{ borderColor: p.connected ? p.color : "transparent" }}
+                  >
+                    <span className="player-avatar">{p.avatar}</span>
+                    <span>{p.name}</span>
+                    {p.isHost && <span title="Host">👑</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Start & Back Action Buttons (D-Pad Focusable!) */}
+          <div style={{ display: "flex", gap: 14, marginTop: "auto" }}>
+            <button
+              ref={startBtnRef}
+              className={`btn ${selectedGame.btnClass} tv-dpad-btn ${
+                readyFocusId === "start" && canStart ? "dpad-focused" : ""
+              }`}
+              style={{ flex: 2, padding: "20px 26px", fontSize: "1.3rem" }}
+              disabled={!canStart}
+              onClick={() => send({ type: "start_game", game: selectedGame.id })}
+            >
+              {canStart
+                ? `▶ ${selectedGame.title} starten`
+                : `🔒 Warte auf Spieler (${connectedCount}/${selectedGame.minPlayers})`}
+            </button>
+
+            <button
+              ref={backBtnRef}
+              className={`btn tv-dpad-btn ${
+                readyFocusId === "back" ? "dpad-focused" : ""
+              }`}
+              style={{ flex: 1, padding: "20px 18px", fontSize: "1.08rem" }}
+              onClick={() => send({ type: "select_lobby_game", game: null })}
+            >
+              ← Zurück
+            </button>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  /* =========================================================
+   * STAGE 1: GAME SELECTION MENU (D-PAD GRID + SMALL TOP QR)
+   * ========================================================= */
+  return (
+    <div className="tv-home-layout">
+      {/* Top Strip: Small QR Code for early Ready-Lobby joining + D-Pad hint */}
+      <section className="glass-card tv-home-topstrip">
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span className="pill" style={{ borderColor: "#fde047", color: "#fde047" }}>
+              🎮 Steuerkreuz (▲▼◀▶) + OK zum Auswählen
+            </span>
+            <span className="pill">
+              👥 {connectedCount} {connectedCount === 1 ? "Handy" : "Handys"} bereit
+            </span>
+          </div>
+          <h2 style={{ margin: "4px 0 0", fontSize: "1.75rem" }}>
+            Welches Spiel möchtet ihr heute spielen?
+          </h2>
+          {state.players.length > 0 && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
               {state.players.map((p) => (
-                <div
+                <span
                   key={p.id}
-                  className={`player-chip ${p.connected ? "" : "offline"}`}
-                  style={{ borderColor: p.connected ? p.color : "transparent" }}
+                  className="pill"
+                  style={{
+                    fontSize: "0.86rem",
+                    borderColor: p.connected ? p.color : "transparent",
+                    opacity: p.connected ? 1 : 0.45,
+                  }}
                 >
-                  <span className="player-avatar">{p.avatar}</span>
-                  <span>{p.name}</span>
-                  {p.isHost && <span title="Host">👑</span>}
-                </div>
+                  {p.avatar} {p.name} {p.isHost ? "👑" : ""}
+                </span>
               ))}
             </div>
           )}
-        </section>
-      </main>
+        </div>
+
+        {/* Small QR code in top-right of menu for early lobby join */}
+        <div className="tv-mini-qr-card">
+          <QrCodeBox value={joinUrl} size={94} />
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <span style={{ fontSize: "0.78rem", color: "var(--text-muted)", fontWeight: 700 }}>
+              VORAB BEITRETEN
+            </span>
+            <span style={{ fontSize: "1.45rem", fontWeight: 900, letterSpacing: "0.14em", color: "#fde047" }}>
+              {state.roomCode}
+            </span>
+            <span style={{ fontSize: "0.76rem", color: "#93c5fd" }}>
+              Ready-Lobby QR
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* 2x2 D-Pad Navigable Game Cards */}
+      <section className="tv-games-grid-2x2">
+        {GAME_CATALOG.map((game, idx) => {
+          const isFocused = focusedGameIdx === idx;
+          return (
+            <button
+              key={game.id}
+              ref={(el) => {
+                gameBtnRefs.current[idx] = el;
+              }}
+              className={`tv-game-tile ${isFocused ? "dpad-focused" : ""}`}
+              style={{
+                borderColor: isFocused ? "#fde047" : `${game.accent}44`,
+              }}
+              onFocus={() => setFocusedGameIdx(idx)}
+              onMouseEnter={() => setFocusedGameIdx(idx)}
+              onClick={() => send({ type: "select_lobby_game", game: game.id })}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+                <span style={{ fontSize: "3.1rem", lineHeight: 1 }}>{game.emoji}</span>
+                <span
+                  className="pill"
+                  style={{
+                    borderColor: `${game.accent}88`,
+                    background: `${game.accent}22`,
+                  }}
+                >
+                  {game.playersBadge}
+                </span>
+              </div>
+
+              <h3
+                className={game.id === "couple-monopoly" ? "serif" : ""}
+                style={{ margin: "6px 0 2px", fontSize: "1.75rem", fontWeight: 900 }}
+              >
+                {game.title}
+              </h3>
+
+              <p style={{ margin: 0, color: "#cbd5e1", fontSize: "1rem", lineHeight: 1.45, flex: 1 }}>
+                {game.description}
+              </p>
+
+              <div className="tv-tile-cta" style={{ color: isFocused ? "#fde047" : game.accent }}>
+                {isFocused ? "OK drücken → QR-Lobby öffnen ▶" : "Auswählen →"}
+              </div>
+            </button>
+          );
+        })}
+      </section>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { vibrate } from "../lib/sound";
 import { MobileLobby } from "./MobileLobby";
 import { MobileMontagsmaler } from "./MobileMontagsmaler";
 import { MobileWerwolf } from "./MobileWerwolf";
+import { MobileMonopoly } from "./MobileMonopoly";
 import { MobileCoupleMonopoly } from "./MobileCoupleMonopoly";
 
 const AVATARS = [
@@ -230,6 +231,13 @@ export function MobileApp() {
           me={me}
           players={publicState.players}
           clockOffset={clockOffset}
+          send={send}
+        />
+      ) : publicState.activeGame === "monopoly" && publicState.monopoly ? (
+        <MobileMonopoly
+          game={publicState.monopoly}
+          me={me}
+          players={publicState.players}
           send={send}
         />
       ) : publicState.activeGame === "couple-monopoly" &&

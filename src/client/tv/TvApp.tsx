@@ -5,6 +5,7 @@ import { sound } from "../lib/sound";
 import { TvLobby } from "./TvLobby";
 import { TvMontagsmaler } from "./TvMontagsmaler";
 import { TvWerwolf } from "./TvWerwolf";
+import { TvMonopoly } from "./TvMonopoly";
 import { TvCoupleMonopoly } from "./TvCoupleMonopoly";
 
 export function TvApp() {
@@ -125,6 +126,8 @@ export function TvApp() {
       ph === "day_discussion" || ph === "day_vote" || ph === "morning_reveal"
         ? "theme-werwolf-day"
         : "theme-werwolf";
+  } else if (publicState?.activeGame === "monopoly") {
+    themeClass = "theme-monopoly";
   } else if (publicState?.activeGame === "couple-monopoly") {
     themeClass = "theme-couple";
   }
@@ -141,9 +144,11 @@ export function TvApp() {
                 ? "Montagsmaler · Live zeichnen & raten"
                 : publicState?.activeGame === "werwolf"
                   ? "Werwolf · Automatischer TV-Moderator"
-                  : publicState?.activeGame === "couple-monopoly"
-                    ? "Herz & Funke · Paar-Brettspiel"
-                    : "Wohnzimmer Spieleabend · Fire TV + Handy"}
+                  : publicState?.activeGame === "monopoly"
+                    ? "Monopoly · Klassisches Wohnzimmer-Brettspiel"
+                    : publicState?.activeGame === "couple-monopoly"
+                      ? "Herz & Funke · Paar-Brettspiel"
+                      : "Wohnzimmer Spieleabend · Fire TV + Handy"}
             </div>
           </div>
         </div>
@@ -232,6 +237,12 @@ export function TvApp() {
           game={publicState.werwolf}
           players={publicState.players}
           clockOffset={clockOffset}
+          send={send}
+        />
+      ) : publicState.activeGame === "monopoly" && publicState.monopoly ? (
+        <TvMonopoly
+          game={publicState.monopoly}
+          players={publicState.players}
           send={send}
         />
       ) : publicState.activeGame === "couple-monopoly" &&

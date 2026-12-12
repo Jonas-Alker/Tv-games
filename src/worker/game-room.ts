@@ -4,6 +4,7 @@ import type {
   ClientRole,
   CoupleMode,
   GameId,
+  PlayableGameId,
   Player,
   RoomPrivateState,
   RoomPublicState,
@@ -56,6 +57,19 @@ import {
   type CoupleMonopolyInternal,
 } from "./engines/couple-monopoly";
 
+import {
+  createMonopolyState,
+  finishMonopolyGame,
+  handleMonopolyBuildHouse,
+  handleMonopolyBuy,
+  handleMonopolyEndTurn,
+  handleMonopolyPassBuy,
+  handleMonopolyPayBail,
+  handleMonopolyRoll,
+  toMonopolyPublic,
+  type MonopolyInternal,
+} from "./engines/monopoly";
+
 interface SocketAttachment {
   role: ClientRole;
   playerId?: string;
@@ -64,6 +78,7 @@ interface SocketAttachment {
 interface PersistedRoomState {
   roomCode: string;
   activeGame: GameId;
+  selectedLobbyGame: PlayableGameId | null;
   players: Player[];
   selectedCoupleMode: CoupleMode;
   coupleMaxRounds: number;
@@ -72,6 +87,7 @@ interface PersistedRoomState {
   werwolfDiscussionSec: number;
   montagsmaler: MontagsmalerInternal | null;
   werwolf: WerwolfInternal | null;
+  monopoly: MonopolyInternal | null;
   coupleMonopoly: CoupleMonopolyInternal | null;
 }
 
@@ -92,6 +108,7 @@ function createDefaultRoom(roomCode: string): PersistedRoomState {
   return {
     roomCode,
     activeGame: "lobby",
+    selectedLobbyGame: null,
     players: [],
     selectedCoupleMode: "romantic",
     coupleMaxRounds: 16,
@@ -100,6 +117,7 @@ function createDefaultRoom(roomCode: string): PersistedRoomState {
     werwolfDiscussionSec: 150,
     montagsmaler: null,
     werwolf: null,
+    monopoly: null,
     coupleMonopoly: null,
   };
 }
@@ -298,11 +316,19 @@ export class GameRoom extends DurableObject<Env> {
         return;
       }
 
+      case "select_lobby_game": {
+        if (!this.isHostOrTv(room, attachment)) return;
+        room.selectedLobbyGame = msg.game;
+        this.saveRoom();
+        this.broadcastState();
+        return;
+      }
+
       case "start_game": {
         if (!this.isHostOrTv(room, attachment)) {
           this.sendToSocket(ws, {
             type: "error",
-            message: "Nur der Host (👑) kann ein Spiel starten.",
+            message: "Nur der Host (👑) oder der TV kann ein Spiel starten.",
           });
           return;
         }
@@ -325,6 +351,7 @@ export class GameRoom extends DurableObject<Env> {
             now
           );
           room.werwolf = null;
+          room.monopoly = null;
           room.coupleMonopoly = null;
           await this.scheduleAlarm(getNextMontagsmalerAlarm(room.montagsmaler, now));
         } else if (msg.game === "werwolf") {
@@ -338,8 +365,23 @@ export class GameRoom extends DurableObject<Env> {
           room.activeGame = "werwolf";
           room.werwolf = createWerwolfState(list, room.werwolfDiscussionSec, now);
           room.montagsmaler = null;
+          room.monopoly = null;
           room.coupleMonopoly = null;
           await this.scheduleAlarm(room.werwolf.phaseEndsAt);
+        } else if (msg.game === "monopoly") {
+          if (list.length < 2) {
+            this.sendToSocket(ws, {
+              type: "error",
+              message: "Für Monopoly braucht ihr mindestens 2 verbundene Handys.",
+            });
+            return;
+          }
+          room.activeGame = "monopoly";
+          room.monopoly = createMonopolyState(list);
+          room.montagsmaler = null;
+          room.werwolf = null;
+          room.coupleMonopoly = null;
+          await this.scheduleAlarm(null);
         } else if (msg.game === "couple-monopoly") {
           if (list.length < 2) {
             this.sendToSocket(ws, {
@@ -356,6 +398,7 @@ export class GameRoom extends DurableObject<Env> {
           );
           room.montagsmaler = null;
           room.werwolf = null;
+          room.monopoly = null;
           await this.scheduleAlarm(null);
         }
 
@@ -375,8 +418,10 @@ export class GameRoom extends DurableObject<Env> {
       case "return_lobby": {
         if (!this.isHostOrTv(room, attachment)) return;
         room.activeGame = "lobby";
+        room.selectedLobbyGame = null;
         room.montagsmaler = null;
         room.werwolf = null;
+        room.monopoly = null;
         room.coupleMonopoly = null;
         await this.scheduleAlarm(null);
         this.saveRoom();
@@ -750,6 +795,76 @@ export class GameRoom extends DurableObject<Env> {
         this.broadcastState();
         return;
       }
+
+      /* ===== CLASSIC MONOPOLY ACTIONS ===== */
+      case "mp_roll": {
+        if (!room.monopoly || !attachment.playerId) return;
+        if (handleMonopolyRoll(room.monopoly, attachment.playerId, room.players)) {
+          this.saveRoom();
+          this.broadcastState();
+        }
+        return;
+      }
+
+      case "mp_pay_bail": {
+        if (!room.monopoly || !attachment.playerId) return;
+        if (handleMonopolyPayBail(room.monopoly, attachment.playerId, room.players)) {
+          this.saveRoom();
+          this.broadcastState();
+        }
+        return;
+      }
+
+      case "mp_buy": {
+        if (!room.monopoly || !attachment.playerId) return;
+        if (handleMonopolyBuy(room.monopoly, attachment.playerId, room.players)) {
+          this.saveRoom();
+          this.broadcastState();
+        }
+        return;
+      }
+
+      case "mp_pass_buy": {
+        if (!room.monopoly || !attachment.playerId) return;
+        if (handleMonopolyPassBuy(room.monopoly, attachment.playerId)) {
+          this.saveRoom();
+          this.broadcastState();
+        }
+        return;
+      }
+
+      case "mp_build_house": {
+        if (!room.monopoly || !attachment.playerId) return;
+        if (
+          handleMonopolyBuildHouse(
+            room.monopoly,
+            attachment.playerId,
+            msg.fieldIndex,
+            room.players
+          )
+        ) {
+          this.saveRoom();
+          this.broadcastState();
+        }
+        return;
+      }
+
+      case "mp_end_turn": {
+        if (!room.monopoly || !attachment.playerId) return;
+        if (handleMonopolyEndTurn(room.monopoly, attachment.playerId, room.players)) {
+          this.saveRoom();
+          this.broadcastState();
+        }
+        return;
+      }
+
+      case "mp_finish_game": {
+        if (!room.monopoly || !this.isHostOrTv(room, attachment)) return;
+        finishMonopolyGame(room.monopoly, room.players);
+        this.saveRoom();
+        this.broadcastState();
+        return;
+      }
     }
   }
 
@@ -834,6 +949,7 @@ export class GameRoom extends DurableObject<Env> {
     return {
       roomCode: room.roomCode,
       activeGame: room.activeGame,
+      selectedLobbyGame: room.selectedLobbyGame ?? null,
       players: room.players,
       selectedCoupleMode: room.selectedCoupleMode,
       coupleMaxRounds: room.coupleMaxRounds,
@@ -844,6 +960,7 @@ export class GameRoom extends DurableObject<Env> {
         ? toMontagsmalerPublic(room.montagsmaler)
         : null,
       werwolf: room.werwolf ? toWerwolfPublic(room.werwolf) : null,
+      monopoly: room.monopoly ? toMonopolyPublic(room.monopoly) : null,
       coupleMonopoly: room.coupleMonopoly
         ? toCoupleMonopolyPublic(room.coupleMonopoly)
         : null,

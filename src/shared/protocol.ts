@@ -1,4 +1,11 @@
-export type GameId = "lobby" | "montagsmaler" | "werwolf" | "couple-monopoly";
+export type GameId =
+  | "lobby"
+  | "montagsmaler"
+  | "werwolf"
+  | "monopoly"
+  | "couple-monopoly";
+
+export type PlayableGameId = Exclude<GameId, "lobby">;
 
 export type ClientRole = "tv" | "player";
 
@@ -260,12 +267,62 @@ export interface CoupleMonopolyPublicState {
 }
 
 /* =========================
+ * 4. CLASSIC MONOPOLY TYPES
+ * ========================= */
+
+export type MonopolyFieldKind =
+  | "go"
+  | "property"
+  | "station"
+  | "chance"
+  | "community"
+  | "tax"
+  | "jail"
+  | "free_parking"
+  | "go_to_jail";
+
+export interface MonopolyField {
+  index: number;
+  kind: MonopolyFieldKind;
+  name: string;
+  emoji: string;
+  group?: string;
+  groupColor?: string;
+  price?: number;
+  rents?: number[];
+  houseCost?: number;
+  taxAmount?: number;
+}
+
+export interface MonopolyPublicState {
+  phase: "rolling" | "buy_or_pass" | "turn_end" | "game_over";
+  playerOrder: string[];
+  currentTurnIndex: number;
+  round: number;
+  positions: Record<string, number>;
+  money: Record<string, number>;
+  inJail: Record<string, boolean>;
+  jailTurns: Record<string, number>;
+  bankruptIds: string[];
+  ownership: Record<number, { ownerId: string; houses: number }>;
+  freeParkingPot: number;
+  lastDice: [number, number] | null;
+  extraRollEarned: boolean;
+  activeCard: { kind: "chance" | "community"; title: string; text: string } | null;
+  pendingBuyIndex: number | null;
+  log: string[];
+  winnerId: string | null;
+  soundCue?: "dice" | "buy" | "rent" | "card" | "jail" | "victory";
+}
+
+/* =========================
  * ROOM & WEBSOCKET MESSAGES
  * ========================= */
 
 export interface RoomPublicState {
   roomCode: string;
   activeGame: GameId;
+  selectedLobbyGame: PlayableGameId | null;
   players: Player[];
   selectedCoupleMode: CoupleMode;
   coupleMaxRounds: number;
@@ -274,6 +331,7 @@ export interface RoomPublicState {
   werwolfDiscussionSec: number;
   montagsmaler: MontagsmalerPublicState | null;
   werwolf: WerwolfPublicState | null;
+  monopoly: MonopolyPublicState | null;
   coupleMonopoly: CoupleMonopolyPublicState | null;
   serverTime: number;
 }
@@ -304,7 +362,8 @@ export type ClientMessage =
       montagsmalerDuration?: number;
       werwolfDiscussionSec?: number;
     }
-  | { type: "start_game"; game: Exclude<GameId, "lobby"> }
+  | { type: "select_lobby_game"; game: PlayableGameId | null }
+  | { type: "start_game"; game: PlayableGameId }
   | { type: "return_lobby" }
   // Montagsmaler
   | { type: "mm_choose_word"; word: string }
@@ -337,4 +396,12 @@ export type ClientMessage =
   | { type: "cm_start_timer" }
   | { type: "cm_complete_card" }
   | { type: "cm_redeem_voucher"; voucherId: string }
-  | { type: "cm_finish_game" };
+  | { type: "cm_finish_game" }
+  // Classic Monopoly
+  | { type: "mp_roll" }
+  | { type: "mp_pay_bail" }
+  | { type: "mp_buy" }
+  | { type: "mp_pass_buy" }
+  | { type: "mp_build_house"; fieldIndex: number }
+  | { type: "mp_end_turn" }
+  | { type: "mp_finish_game" };
