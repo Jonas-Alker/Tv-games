@@ -239,9 +239,10 @@ export class GameRoom extends DurableObject<Env> {
         }
         const avatar = msg.avatar?.trim().slice(0, 4) || "🎮";
 
-        // Reconnect existing player if matching playerId
-        let player = msg.playerId
-          ? room.players.find((p) => p.id === msg.playerId)
+        // Reconnect existing player if matching msg.playerId or already attached to this socket
+        const effectivePlayerId = msg.playerId || attachment.playerId;
+        let player = effectivePlayerId
+          ? room.players.find((p) => p.id === effectivePlayerId)
           : undefined;
 
         if (player) {

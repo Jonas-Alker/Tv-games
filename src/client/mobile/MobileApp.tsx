@@ -57,9 +57,9 @@ export function MobileApp() {
     };
   }, []);
 
-  // Auto-rejoin on WebSocket reconnect if player already joined this room
+  // Send player_join once per WebSocket connection when ready
   useEffect(() => {
-    if (!connected || !activeRoom) return;
+    if (!connected || !activeRoom || playerId) return;
     const savedId = sessionStorage.getItem(`tvgames_pid_${activeRoom}`);
     const savedName = localStorage.getItem("tvgames_name");
     const savedAvatar = localStorage.getItem("tvgames_avatar") || AVATARS[0];
@@ -71,7 +71,7 @@ export function MobileApp() {
         playerId: savedId || undefined,
       });
     }
-  }, [connected, activeRoom, hasSubmittedJoin, send]);
+  }, [connected, activeRoom, hasSubmittedJoin, playerId, send]);
 
   // Persist assigned playerId for reconnects
   useEffect(() => {
@@ -93,15 +93,7 @@ export function MobileApp() {
     sessionStorage.setItem("player_room_code", cleanRoom);
     setHasSubmittedJoin(true);
 
-    if (activeRoom === cleanRoom && connected) {
-      const savedId = sessionStorage.getItem(`tvgames_pid_${cleanRoom}`);
-      send({
-        type: "player_join",
-        name: cleanName,
-        avatar,
-        playerId: savedId || undefined,
-      });
-    } else {
+    if (activeRoom !== cleanRoom) {
       setActiveRoom(cleanRoom);
     }
   };

@@ -95,6 +95,7 @@ export function useRoomSocket(
 
       ws.onclose = () => {
         setConnected(false);
+        setPlayerId(null);
         if (!disposed) {
           reconnectTimerRef.current = window.setTimeout(connect, 1800);
         }
