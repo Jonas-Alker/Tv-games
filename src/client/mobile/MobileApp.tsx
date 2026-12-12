@@ -81,6 +81,14 @@ export function MobileApp() {
     }
   }, [playerId, activeRoom]);
 
+  // Clear stored session if kicked from lobby
+  useEffect(() => {
+    if (errorMsg?.includes("entfernt") && activeRoom) {
+      sessionStorage.removeItem(`tvgames_pid_${activeRoom}`);
+      setHasSubmittedJoin(false);
+    }
+  }, [errorMsg, activeRoom]);
+
   const handleJoinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanRoom = roomInput.trim().toUpperCase();

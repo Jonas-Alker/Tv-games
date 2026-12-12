@@ -115,28 +115,51 @@ export function TvLobby({ state, joinUrl, send }: TvLobbyProps) {
     }
   }, [selectedGame?.id, canStart]);
 
-  // Global Fire TV D-Pad keyboard handler (Arrow keys + Enter + Backspace/Escape)
+  // Global Fire TV D-Pad + Media Keys handler (Arrow keys, Enter, Back, Rewind/FastForward/PlayPause)
   useEffect(() => {
+    const isPrevKey = (e: KeyboardEvent) =>
+      e.key === "MediaRewind" ||
+      e.key === "MediaTrackPrevious" ||
+      e.keyCode === 227 ||
+      e.keyCode === 89 ||
+      e.keyCode === 177;
+
+    const isNextKey = (e: KeyboardEvent) =>
+      e.key === "MediaFastForward" ||
+      e.key === "MediaTrackNext" ||
+      e.keyCode === 228 ||
+      e.keyCode === 90 ||
+      e.keyCode === 176;
+
+    const isPlayKey = (e: KeyboardEvent) =>
+      e.key === "MediaPlayPause" ||
+      e.key === "MediaPlay" ||
+      e.keyCode === 179 ||
+      e.keyCode === 85;
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
 
       if (!selectedGame) {
-        // 2x2 Grid Navigation
-        if (e.key === "ArrowRight") {
+        // 2x2 Grid Navigation (D-Pad + Fire TV Media Keys)
+        if (isNextKey(e)) {
+          e.preventDefault();
+          setFocusedGameIdx((i) => (i + 1) % GAME_CATALOG.length);
+        } else if (isPrevKey(e)) {
+          e.preventDefault();
+          setFocusedGameIdx((i) => (i - 1 + GAME_CATALOG.length) % GAME_CATALOG.length);
+        } else if (e.key === "ArrowRight") {
           e.preventDefault();
           setFocusedGameIdx((i) => (i % 2 === 0 ? i + 1 : i - 1));
         } else if (e.key === "ArrowLeft") {
           e.preventDefault();
           setFocusedGameIdx((i) => (i % 2 === 1 ? i - 1 : i + 1));
-        } else if (e.key === "ArrowDown") {
+        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
           setFocusedGameIdx((i) => (i + 2) % 4);
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          setFocusedGameIdx((i) => (i + 2) % 4);
-        } else if (e.key === "Enter" || e.key === " ") {
+        } else if (e.key === "Enter" || e.key === " " || isPlayKey(e)) {
           e.preventDefault();
           const chosen = GAME_CATALOG[focusedGameIdx];
           if (chosen) {
@@ -146,25 +169,34 @@ export function TvLobby({ state, joinUrl, send }: TvLobbyProps) {
         return;
       }
 
-      // Stage 2: Ready Room D-Pad Navigation
-      if (e.key === "Backspace" || e.key === "Escape") {
+      // Stage 2: Ready Room Navigation (D-Pad + Fire TV Media Keys)
+      if (e.key === "Backspace" || e.key === "Escape" || isPrevKey(e)) {
         e.preventDefault();
         send({ type: "select_lobby_game", game: null });
         return;
       }
 
-      // Cycle Couple Mode with Left/Right when couple-monopoly is open
+      // Play/Pause directly starts game once ready
+      if (isPlayKey(e)) {
+        e.preventDefault();
+        if (canStart) {
+          send({ type: "start_game", game: selectedGame.id });
+        }
+        return;
+      }
+
+      // Cycle Couple Mode with Left/Right or FastForward when couple-monopoly is open
       if (
         selectedGame.id === "couple-monopoly" &&
-        (e.key === "ArrowLeft" || e.key === "ArrowRight")
+        (e.key === "ArrowLeft" || e.key === "ArrowRight" || isNextKey(e))
       ) {
         e.preventDefault();
         const modes: CoupleMode[] = ["playful", "romantic", "sensual"];
         const cur = modes.indexOf(state.selectedCoupleMode);
         const next =
-          e.key === "ArrowRight"
-            ? modes[(cur + 1) % modes.length]
-            : modes[(cur + modes.length - 1) % modes.length];
+          e.key === "ArrowLeft"
+            ? modes[(cur + modes.length - 1) % modes.length]
+            : modes[(cur + 1) % modes.length];
         send({ type: "update_lobby_settings", coupleMode: next });
         return;
       }
@@ -304,6 +336,13 @@ export function TvLobby({ state, joinUrl, send }: TvLobbyProps) {
                     <span className="player-avatar">{p.avatar}</span>
                     <span>{p.name}</span>
                     {p.isHost && <span title="Host">👑</span>}
+                    <button
+                      className="kick-btn"
+                      title={`${p.name} rauswerfen`}
+                      onClick={() => send({ type: "kick_player", targetId: p.id })}
+                    >
+                      ✕
+                    </button>
                   </div>
                 ))}
               </div>
@@ -322,7 +361,7 @@ export function TvLobby({ state, joinUrl, send }: TvLobbyProps) {
               onClick={() => send({ type: "start_game", game: selectedGame.id })}
             >
               {canStart
-                ? `▶ ${selectedGame.title} starten`
+                ? `▶ ${selectedGame.title} starten (⏯)`
                 : `🔒 Warte auf Spieler (${connectedCount}/${selectedGame.minPlayers})`}
             </button>
 
@@ -334,7 +373,7 @@ export function TvLobby({ state, joinUrl, send }: TvLobbyProps) {
               style={{ flex: 1, padding: "20px 18px", fontSize: "1.08rem" }}
               onClick={() => send({ type: "select_lobby_game", game: null })}
             >
-              ← Zurück
+              ← Zurück (⏪)
             </button>
           </div>
         </main>
@@ -350,9 +389,9 @@ export function TvLobby({ state, joinUrl, send }: TvLobbyProps) {
       {/* Top Strip: Small QR Code for early Ready-Lobby joining + D-Pad hint */}
       <section className="glass-card tv-home-topstrip">
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <span className="pill" style={{ borderColor: "#fde047", color: "#fde047" }}>
-              🎮 Steuerkreuz (▲▼◀▶) + OK zum Auswählen
+              🎮 ⏪ / ⏩ wechseln · ⏯ auswählen (oder Host-Handy)
             </span>
             <span className="pill">
               👥 {connectedCount} {connectedCount === 1 ? "Handy" : "Handys"} bereit
@@ -374,6 +413,13 @@ export function TvLobby({ state, joinUrl, send }: TvLobbyProps) {
                   }}
                 >
                   {p.avatar} {p.name} {p.isHost ? "👑" : ""}
+                  <button
+                    className="kick-btn"
+                    title={`${p.name} rauswerfen`}
+                    onClick={() => send({ type: "kick_player", targetId: p.id })}
+                  >
+                    ✕
+                  </button>
                 </span>
               ))}
             </div>
@@ -440,7 +486,7 @@ export function TvLobby({ state, joinUrl, send }: TvLobbyProps) {
               </p>
 
               <div className="tv-tile-cta" style={{ color: isFocused ? "#fde047" : game.accent }}>
-                {isFocused ? "OK drücken → QR-Lobby öffnen ▶" : "Auswählen →"}
+                {isFocused ? "⏯ / OK drücken → QR-Lobby öffnen ▶" : "Auswählen →"}
               </div>
             </button>
           );

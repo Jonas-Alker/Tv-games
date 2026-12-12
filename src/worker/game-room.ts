@@ -291,6 +291,17 @@ export class GameRoom extends DurableObject<Env> {
       case "kick_player": {
         if (!this.isHostOrTv(room, attachment)) return;
         room.players = room.players.filter((p) => p.id !== msg.targetId);
+        // Detach any open socket belonging to the kicked player and notify them
+        for (const sock of this.ctx.getWebSockets()) {
+          const att = sock.deserializeAttachment() as SocketAttachment | null;
+          if (att?.playerId === msg.targetId) {
+            sock.serializeAttachment({ role: "player" });
+            this.sendToSocket(sock, {
+              type: "error",
+              message: "Du wurdest aus der Lobby entfernt.",
+            });
+          }
+        }
         this.ensureHost(room);
         this.saveRoom();
         this.broadcastState();

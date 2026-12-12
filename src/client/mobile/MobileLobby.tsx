@@ -266,15 +266,27 @@ export function MobileLobby({ state, me, send }: MobileLobbyProps) {
         </div>
       )}
 
-      {/* Player Roster */}
+      {/* Player Roster with Host Kick Controls */}
       <div className="glass-card" style={{ padding: 14 }}>
         <div style={{ fontSize: "0.86rem", color: "var(--text-muted)", marginBottom: 8 }}>
-          Im Raum ({connectedPlayers.length} online)
+          Im Raum ({connectedPlayers.length} online) – tippe auf ✕ zum Rauswerfen
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {state.players.map((p) => (
-            <span key={p.id} className="pill" style={{ opacity: p.connected ? 1 : 0.45 }}>
+            <span key={p.id} className="pill" style={{ opacity: p.connected ? 1 : 0.55 }}>
               {p.avatar} {p.name} {p.isHost ? "👑" : ""}
+              {p.id !== me.id && (
+                <button
+                  className="kick-btn"
+                  title={`${p.name} rauswerfen`}
+                  onClick={() => {
+                    vibrate(25);
+                    send({ type: "kick_player", targetId: p.id });
+                  }}
+                >
+                  ✕
+                </button>
+              )}
             </span>
           ))}
         </div>
