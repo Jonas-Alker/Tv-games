@@ -1,0 +1,279 @@
+export type GameId = "lobby" | "montagsmaler" | "werwolf" | "couple-monopoly";
+
+export type ClientRole = "tv" | "player";
+
+export interface Player {
+  id: string;
+  name: string;
+  avatar: string;
+  color: string;
+  connected: boolean;
+  isHost: boolean;
+  joinedAt: number;
+}
+
+/* =========================
+ * 1. MONTAGSMALER TYPES
+ * ========================= */
+
+export interface DrawStroke {
+  id: string;
+  color: string;
+  size: number;
+  points: Array<[number, number]>; // normalized 0..1 coordinates
+  isEraser?: boolean;
+}
+
+export interface GuessEntry {
+  id: string;
+  playerId: string;
+  playerName: string;
+  playerColor: string;
+  text: string;
+  status: "wrong" | "close" | "correct" | "system";
+  timestamp: number;
+}
+
+export interface MontagsmalerPublicState {
+  phase: "choosing" | "drawing" | "round_end" | "game_over";
+  round: number;
+  totalRounds: number;
+  turnIndex: number;
+  drawerId: string;
+  wordHint: string; // e.g. "_ _ _   _ _ _ _" or revealed word on round_end
+  wordLength: number;
+  revealedWord?: string;
+  phaseEndsAt: number;
+  scores: Record<string, number>;
+  roundScoreDelta: Record<string, number>;
+  guessedPlayerIds: string[];
+  strokes: DrawStroke[];
+  guesses: GuessEntry[];
+  roundDurationSec: number;
+}
+
+export interface MontagsmalerPrivateState {
+  wordChoices?: string[]; // only sent to drawer during "choosing"
+  secretWord?: string; // sent to drawer and players who already guessed correctly
+}
+
+/* =========================
+ * 2. WERWOLF TYPES
+ * ========================= */
+
+export type WerwolfRoleId =
+  | "werwolf"
+  | "seherin"
+  | "hexe"
+  | "amor"
+  | "jaeger"
+  | "dorfbewohner";
+
+export type WerwolfPhase =
+  | "role_reveal"
+  | "night_intro"
+  | "night_amor"
+  | "night_werwolf"
+  | "night_seherin"
+  | "night_hexe"
+  | "morning_reveal"
+  | "day_discussion"
+  | "day_vote"
+  | "vote_result"
+  | "hunter_revenge"
+  | "game_over";
+
+export interface WerwolfPublicState {
+  phase: WerwolfPhase;
+  dayNumber: number;
+  phaseEndsAt: number;
+  aliveIds: string[];
+  deadIds: string[];
+  revealedRoles: Record<string, WerwolfRoleId>; // roles revealed upon death or game_over
+  readyIds: string[]; // players who confirmed role_reveal
+  narratorTitle: string;
+  narratorText: string;
+  lastNightSummary: string;
+  lastDiedIds: string[];
+  votes: Record<string, string>; // voterId -> targetId (or "skip")
+  voteCounts: Record<string, number>;
+  hunterPendingId: string | null;
+  winner: "dorf" | "werwolf" | "liebespaar" | null;
+  winnerText: string;
+  loversRevealed?: [string, string];
+  discussionSec: number;
+  soundCue?: "night" | "wolf" | "morning" | "death" | "vote" | "victory";
+}
+
+export interface WerwolfPrivateState {
+  role: WerwolfRoleId;
+  alive: boolean;
+  teammateIds: string[]; // other werewolves
+  loverId: string | null;
+  canAct: boolean;
+  actionType:
+    | "none"
+    | "confirm_role"
+    | "amor_pick"
+    | "wolf_vote"
+    | "seer_inspect"
+    | "witch_act"
+    | "day_vote"
+    | "hunter_shoot";
+  seerResult?: { targetId: string; targetName: string; isWolf: boolean } | null;
+  witchInfo?: {
+    healAvailable: boolean;
+    poisonAvailable: boolean;
+    attackedPlayerId: string | null;
+    attackedPlayerName: string | null;
+  };
+  wolfSelections?: Record<string, string>; // wolfId -> targetId
+  myVote?: string;
+}
+
+/* =========================
+ * 3. PAAR-MONOPOLY TYPES
+ * ========================= */
+
+export type CoupleMode = "playful" | "romantic" | "sensual";
+
+export type BoardFieldKind =
+  | "start"
+  | "date"
+  | "spark_card"
+  | "heart_question"
+  | "cuddle_break"
+  | "wish_well"
+  | "surprise";
+
+export interface CoupleBoardField {
+  index: number;
+  kind: BoardFieldKind;
+  name: string;
+  emoji: string;
+  group?: string;
+  groupColor?: string;
+  price?: number;
+  rent?: number;
+  upgradeCost?: number;
+}
+
+export interface ActiveCoupleCard {
+  id: string;
+  kind: "field_challenge" | "spark_card" | "heart_question" | "cuddle_break" | "wish_well" | "surprise";
+  title: string;
+  subtitle: string;
+  prompt: string;
+  timerSec?: number;
+  timerEndsAt?: number | null;
+  rewardSparks?: number;
+  actorId: string; // player who performs / answers
+  partnerId: string; // partner who confirms
+  canPayInstead?: boolean;
+  rentAmount?: number;
+  fieldIndex?: number;
+}
+
+export interface WishVoucher {
+  id: string;
+  ownerId: string;
+  title: string;
+  description: string;
+  redeemed: boolean;
+}
+
+export interface CoupleMonopolyPublicState {
+  mode: CoupleMode;
+  phase:
+    | "rolling"
+    | "moving"
+    | "buy_or_pass"
+    | "rent_or_dare"
+    | "card_active"
+    | "turn_end"
+    | "game_over";
+  playerIds: [string, string];
+  currentTurnIndex: 0 | 1;
+  round: number;
+  maxRounds: number; // 0 = endless
+  positions: Record<string, number>;
+  sparks: Record<string, number>; // Währung: Funken (♥)
+  bondPoints: number; // Gemeinsamer Verbindungs-Fortschritt (0..100+)
+  ownership: Record<number, { ownerId: string; level: 1 | 2 }>;
+  lastDice: [number, number] | null;
+  lastMoveSteps: number;
+  activeCard: ActiveCoupleCard | null;
+  vouchers: WishVoucher[];
+  log: string[];
+  winnerId: string | null;
+  soundCue?: "dice" | "buy" | "card" | "heart" | "victory";
+}
+
+/* =========================
+ * ROOM & WEBSOCKET MESSAGES
+ * ========================= */
+
+export interface RoomPublicState {
+  roomCode: string;
+  activeGame: GameId;
+  players: Player[];
+  selectedCoupleMode: CoupleMode;
+  coupleMaxRounds: number;
+  montagsmalerRounds: number;
+  montagsmalerDuration: number;
+  werwolfDiscussionSec: number;
+  montagsmaler: MontagsmalerPublicState | null;
+  werwolf: WerwolfPublicState | null;
+  coupleMonopoly: CoupleMonopolyPublicState | null;
+  serverTime: number;
+}
+
+export interface RoomPrivateState {
+  playerId: string;
+  montagsmaler?: MontagsmalerPrivateState;
+  werwolf?: WerwolfPrivateState;
+}
+
+export type ServerMessage =
+  | { type: "welcome"; role: ClientRole; playerId?: string; roomCode: string }
+  | { type: "state"; publicState: RoomPublicState; privateState?: RoomPrivateState }
+  | { type: "draw_stroke"; stroke: DrawStroke }
+  | { type: "draw_clear" }
+  | { type: "draw_undo"; strokeId: string }
+  | { type: "error"; message: string };
+
+export type ClientMessage =
+  | { type: "tv_hello" }
+  | { type: "player_join"; name: string; avatar: string; playerId?: string }
+  | { type: "kick_player"; targetId: string }
+  | { type: "update_lobby_settings"; coupleMode?: CoupleMode; coupleMaxRounds?: number; montagsmalerRounds?: number; montagsmalerDuration?: number; werwolfDiscussionSec?: number }
+  | { type: "start_game"; game: Exclude<GameId, "lobby"> }
+  | { type: "return_lobby" }
+  // Montagsmaler
+  | { type: "mm_choose_word"; word: string }
+  | { type: "mm_stroke"; stroke: DrawStroke }
+  | { type: "mm_clear" }
+  | { type: "mm_undo" }
+  | { type: "mm_guess"; text: string }
+  | { type: "mm_next_turn" }
+  // Werwolf
+  | { type: "ww_ready" }
+  | { type: "ww_amor_pick"; targets: [string, string] }
+  | { type: "ww_wolf_vote"; targetId: string }
+  | { type: "ww_seer_inspect"; targetId: string }
+  | { type: "ww_witch_act"; heal: boolean; poisonTargetId: string | null }
+  | { type: "ww_start_vote" }
+  | { type: "ww_day_vote"; targetId: string }
+  | { type: "ww_hunter_shoot"; targetId: string }
+  | { type: "ww_next_phase" }
+  // Paar-Monopoly
+  | { type: "cm_roll" }
+  | { type: "cm_buy_field" }
+  | { type: "cm_upgrade_field" }
+  | { type: "cm_pass_buy" }
+  | { type: "cm_choose_rent_pay" }
+  | { type: "cm_choose_rent_dare" }
+  | { type: "cm_start_timer" }
+  | { type: "cm_complete_card" }
+  | { type: "cm_redeem_voucher"; voucherId: string }
+  | { type: "cm_finish_game" };
