@@ -174,6 +174,9 @@ export function MobileCoupleMonopoly({
                 {myHeat} 🔥
               </span>
             </div>
+            <div style={{ fontSize: "0.8rem", color: "#e2e8f0", marginTop: 3 }}>
+              📍 {myField.emoji} {myField.name}
+            </div>
           </div>
 
           <div style={{ display: "flex", gap: 6 }}>

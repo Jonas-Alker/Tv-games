@@ -126,6 +126,9 @@ export function MobileMonopoly({
           <div style={{ fontSize: "1.65rem", fontWeight: 900, color: "#a7f3d0" }}>
             {myMoney} €
           </div>
+          <div style={{ fontSize: "0.8rem", color: "#e2e8f0", marginTop: 2 }}>
+            📍 {myField.emoji} {myField.name}
+          </div>
         </div>
         <button
           className={`btn ${showProps ? "btn-emerald" : ""}`}

@@ -50,6 +50,11 @@ class SoundEngine {
     }
   }
 
+  playHop(): void {
+    this.playTone(340, 0.055, "sine", 0.09, 0);
+    this.playTone(510, 0.045, "triangle", 0.06, 0.03);
+  }
+
   playBuy(): void {
     this.playTone(587.33, 0.14, "sine", 0.14, 0);
     this.playTone(880, 0.25, "sine", 0.15, 0.1);
